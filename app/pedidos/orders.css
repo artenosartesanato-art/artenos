@@ -877,3 +877,14 @@
 .review-form .an-btn {
   justify-self: start;
 }
+
+/* Devolução ou cancelamento do pedido (components/returns.tsx) */
+.order-returns {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.order-returns > .return-card,
+.order-returns > .return-form {
+  justify-self: stretch;
+}

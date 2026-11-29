@@ -83,3 +83,16 @@ Contas antigas continuam entrando com a senha atual; a regra vale ao criar ou tr
   converte tipos conhecidos ("Kit" → Quantidade, "Estilo" → Modelo, "Natural" → Cru) e pede para trocar o que não
   estiver na lista. Opções de Estampa, Modelo e Aroma entram na fila de **Administração → Variações**: recusar tira a
   peça da vitrine, avisa a loja e impede publicar de novo enquanto a opção continuar na peça.
+
+## Novembro/2026 — split, uma loja por vez, repasses e devoluções
+
+| Arquivo | O que faz |
+|---|---|
+| `supabase/migrations/20261118_split_devolucoes.sql` | Contas Mercado Pago das lojas (split), compra de uma loja por vez (`create_checkout_from_cart(p_artisan_id)`), baixa de repasse no painel e devoluções/cancelamentos pelo site |
+
+- Rode **depois** de `20261117_excluir_peca.sql`. Pode ser repetida.
+- Se rodar de novo `20261113_fotos_variacoes_produto.sql`, rode a `20261118` em seguida (a 13 recria o
+  `create_checkout_from_cart()` sem parâmetro).
+- O site funciona antes da migração (carrinho com uma loja paga normalmente; as telas novas avisam que falta a migração).
+- Teste local: `psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/split_devolucoes.sql`.
+- Configuração do Mercado Pago e variáveis: [`docs/SPLIT-PAGAMENTOS.md`](SPLIT-PAGAMENTOS.md).

@@ -1,0 +1,44 @@
+/* Devoluções (components/returns.tsx) */
+.return-card {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--an-line);
+  border-left: 4px solid var(--artenos-musgo);
+  border-radius: var(--an-r-md);
+  background: var(--an-surface);
+}
+.return-card header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.return-card p { margin: 0; }
+.return-meta, .return-hint { color: var(--an-text-muted); font-size: var(--an-fs-sm); line-height: 1.5; }
+.return-text { font-size: var(--an-fs-sm); line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; }
+.return-badge {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: var(--an-fs-xs);
+  font-weight: 700;
+  background: var(--an-alerta-fundo);
+  color: var(--an-alerta);
+}
+.return-badge--ok { background: #e3eedb; color: #3c5a2a; }
+.return-badge--muted { background: #eee7e1; color: var(--an-text-muted); }
+.return-form, .return-respond { display: grid; gap: 10px; }
+.return-form-intro { color: var(--an-text-muted); font-size: var(--an-fs-sm); line-height: 1.5; margin: 0; }
+.return-form textarea, .return-respond textarea, .return-respond input, .return-form select {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid #cab8a8;
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+}
+.return-actions, .return-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.return-inline > * { flex: 1 1 180px; }
+.return-list { display: grid; gap: 12px; }

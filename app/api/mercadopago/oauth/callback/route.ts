@@ -1,0 +1,32 @@
+import { NextResponse } from 'next/server';
+import { connectWithCode, verifyOAuthState } from '@/lib/seller-accounts';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+// Retorno da autorização no Mercado Pago (redirecionamento do navegador).
+// Configure esta URL em Suas integrações → aplicação → URL de redirecionamento:
+// https://SEU-DOMINIO/api/mercadopago/oauth/callback
+export async function GET(request: Request) {
+  const url = new URL(request.url);
+  const site = (process.env.NEXT_PUBLIC_SITE_URL ?? url.origin).replace(/\/$/, '');
+  const back = (result: string) => NextResponse.redirect(`${site}/vendedor/repasses?mp=${result}`);
+
+  const code = url.searchParams.get('code');
+  const state = url.searchParams.get('state') ?? '';
+  let artisanId: string | null = null;
+  try {
+    artisanId = verifyOAuthState(state);
+  } catch {
+    artisanId = null;
+  }
+  if (!code || !artisanId) return back('expirado');
+
+  try {
+    await connectWithCode(artisanId, code);
+    return back('conectado');
+  } catch (error) {
+    console.error('[mercadopago-oauth] falha ao conectar loja', artisanId, error);
+    return back(/outra loja/i.test(String(error)) ? 'em-uso' : 'erro');
+  }
+}

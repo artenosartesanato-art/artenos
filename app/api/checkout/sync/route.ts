@@ -3,6 +3,7 @@ import { getSupabaseAdmin, getUserFromRequest } from '../../../../lib/supabase-a
 import { findPaymentByReference, getPayment } from '../../../../lib/mercadopago';
 import { reconcilePayment } from '../../../../lib/payments';
 import { sameOrigin } from '../../../../lib/request-guard';
+import { accessTokenForCheckout } from '../../../../lib/seller-accounts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -37,9 +38,10 @@ export async function POST(request: Request) {
   }
 
   try {
+    const token = await accessTokenForCheckout(checkout);
     const payment = checkout.mp_payment_id
-      ? await getPayment(checkout.mp_payment_id)
-      : await findPaymentByReference(checkout.id);
+      ? await getPayment(checkout.mp_payment_id, token)
+      : await findPaymentByReference(checkout.id, token);
 
     if (!payment) return NextResponse.json({ checkoutStatus: checkout.status });
 

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin, getUserFromRequest } from "@/lib/supabase-admin";
-import { findPaymentByReference, getPayment, MpError, mpRequest, type MpPayment } from "@/lib/mercadopago";
+import { cancelPayment, findPaymentByReference, getPayment, MpError, type MpPayment } from "@/lib/mercadopago";
+import { accessTokenForCheckout } from "@/lib/seller-accounts";
 import { reconcilePayment } from "@/lib/payments";
 import { sameOrigin } from "@/lib/request-guard";
 
@@ -25,10 +26,11 @@ export async function POST(request: Request) {
     let missingInAccount = false;
     if (checkout.payment_started_at) {
       let payment: MpPayment | null;
+      const token = await accessTokenForCheckout(checkout);
       try {
         payment = checkout.mp_payment_id
-          ? await getPayment(checkout.mp_payment_id)
-          : await findPaymentByReference(checkout.id);
+          ? await getPayment(checkout.mp_payment_id, token)
+          : await findPaymentByReference(checkout.id, token);
       } catch (lookupError) {
         // 404 com id conhecido: o pagamento não existe na conta das credenciais atuais
         // (ex.: Pix gerado com as chaves de teste e depois trocadas pelas de produção).
@@ -48,9 +50,7 @@ export async function POST(request: Request) {
       if (payment) {
         const cancelled = payment.status === "cancelled" || payment.status === "rejected"
           ? payment
-          : await mpRequest<MpPayment>(`/v1/payments/${encodeURIComponent(String(payment.id))}`, {
-            method: "PUT", body: { status: "cancelled" },
-          });
+          : await cancelPayment(payment.id, token);
         await reconcilePayment(cancelled);
         if (!["cancelled", "rejected"].includes(cancelled.status))
           return NextResponse.json({ error: "Cancelamento ainda não confirmado." }, { status: 409 });

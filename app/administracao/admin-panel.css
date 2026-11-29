@@ -1231,3 +1231,24 @@
   gap: 6px;
   justify-content: flex-end;
 }
+
+/* Filtros simples e baixa de repasse (repasses, devoluções) */
+.adm-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.adm-inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.adm-inline-form input {
+  flex: 1 1 220px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--an-line);
+  border-radius: var(--an-r-md);
+  font: inherit;
+}

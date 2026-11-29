@@ -66,6 +66,11 @@ export async function reconcilePayment(payment: MpPayment): Promise<ReconcileRes
     if (finalizeError) throw new Error(finalizeError.message);
 
     await admin.from('checkouts').update({ mp_status_detail: payment.status_detail ?? null }).eq('id', checkout.id);
+    // Split: o Mercado Pago já entregou o dinheiro à loja; o repasse nasce pago.
+    if (checkout.payment_mode === 'split') {
+      const { error: settleError } = await admin.rpc('settle_split_payouts', { p_checkout_id: checkout.id });
+      if (settleError) console.error('[pagamentos] repasse split não marcado:', settleError.message);
+    }
 
     // Etapas posteriores: falhar aqui não pode desfazer o pagamento, e todas são seguras de repetir.
     await sendReceiptEmail(checkout.id).catch((e) => console.error('[comprovante] não enviado:', String(e)));
@@ -81,7 +86,11 @@ export async function reconcilePayment(payment: MpPayment): Promise<ReconcileRes
         p_checkout_id: checkout.id,
       });
       if (refundError) throw new Error(refundError.message);
-      if (Number(alreadyPaid) > 0) {
+      if (checkout.payment_mode === 'split') {
+        // O estorno sai da conta da loja pelo próprio Mercado Pago.
+        const { error: reverseError } = await admin.rpc('mark_split_payouts_reversed', { p_checkout_id: checkout.id });
+        if (reverseError) throw new Error(reverseError.message);
+      } else if (Number(alreadyPaid) > 0) {
         console.error('[pagamentos] reembolso com repasse já pago ou em andamento: acerte manualmente', checkout.id);
       }
       return { handled: true, checkoutStatus: 'refunded' };

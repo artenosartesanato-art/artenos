@@ -1,85 +1,90 @@
-# Split de pagamentos (caminho A) — plano em estudo
+# Split de pagamentos, uma loja por vez, repasses e devoluções
 
-> Situação: **decidido seguir o caminho A, ainda não implementado.** Este documento
-> reúne o que já se sabe, o que falta validar e a ordem de implementação.
-> Nada aqui está ligado no site: hoje todo pagamento continua caindo na conta
-> do Mercado Pago da Artenós e os repasses às lojas são feitos à mão.
+> Situação: **implementado** (migração `supabase/migrations/20261118_split_devolucoes.sql`).
+> O split só liga com `PAYMENTS_MODE=split`. Sem isso, tudo continua como antes:
+> o dinheiro cai na conta da Artenós e o repasse é manual.
 
-## A ideia
+## Como funciona
 
-Cada loja conecta **a própria conta do Mercado Pago** à Artenós uma única vez
-(botão "Conectar Mercado Pago", autorização OAuth na tela do Mercado Pago). A
-partir daí, cada cobrança é feita **em nome da loja**, informando a comissão da
-Artenós (`application_fee`). No momento do pagamento o Mercado Pago divide
-sozinho:
+**Uma loja por vez.** No carrinho, cada loja tem o seu botão "Pagar". Cada compra
+(um Pix ou uma cobrança no cartão) é de uma loja só. Se o cliente abrir a compra de
+outra loja antes de pagar, a anterior é liberada; se já gerou o Pix, precisa
+concluir ou cancelar antes (aviso "pagamento em aberto").
+
+**Loja com Mercado Pago conectado (split).** A loja conecta a própria conta em
+*Meus repasses → Conectar Mercado Pago*. Nas compras dela, a cobrança é feita na
+conta da loja com a comissão da Artenós em `application_fee`:
 
 ```
 Cliente paga R$ 100,00 em peças + R$ 20,00 de frete = R$ 120,00
- ├─ Mercado Pago retira a taxa dele (ex.: Pix 0,99% de R$ 120 = R$ 1,19) do valor da loja
- ├─ Artenós recebe a comissão: 8% de R$ 100 (só peças) = R$ 8,00
- └─ Loja recebe o resto: R$ 120,00 − R$ 1,19 − R$ 8,00 = R$ 110,81
+ ├─ Mercado Pago retira a taxa dele da loja (ex.: Pix 0,99% de R$ 120 = R$ 1,19)
+ ├─ Artenós recebe a comissão: 8% de R$ 100 + tarifa por item (ex.: 1 × R$ 4) = R$ 12,00
+ └─ Loja recebe o resto: R$ 120,00 − R$ 1,19 − R$ 12,00 = R$ 106,81
 ```
 
-Vantagens: sem repasse manual nem Pix para terceiros; o dinheiro da loja não
-passa pela conta da Artenós; reembolsos são divididos pelo próprio Mercado Pago.
+O repasse aparece como "Recebido direto no Mercado Pago". Reembolsos saem da conta
+da loja e o Mercado Pago devolve a comissão proporcional.
 
-## O que muda em relação a hoje
+**Loja sem conexão (transição).** O pagamento cai na conta central da Artenós e o
+repasse fica "A pagar" em *Administração → Repasses*. Pague por Pix na chave da loja
+e clique em **Marcar como pago** informando o ID da transação.
 
-| Hoje (conta central) | Com split |
-| --- | --- |
-| Uma cobrança por compra, na conta da Artenós | **Uma cobrança por loja**, na conta de cada loja |
-| Repasse manual por Pix (`payouts`) | Sem repasse: o Mercado Pago divide na hora |
-| Taxa do Mercado Pago rateada entre as lojas | Cada loja paga a taxa da própria cobrança |
-| Loja só cadastra a chave Pix | Loja conecta a conta do Mercado Pago (obrigatório para vender) |
+## Configuração (uma vez)
 
-## Já preparado no código (sem efeito no site)
+1. **Mercado Pago → Suas integrações → sua aplicação** (a mesma das chaves atuais):
+   - em *URLs de redirecionamento*, adicione
+     `https://artenos.com.br/api/mercadopago/oauth/callback`;
+   - copie **Client ID** e **Client Secret**.
+2. **Vercel → Environment Variables** (Production):
 
-- `lib/payment-split.ts`: separa a compra em uma cobrança por loja e calcula a
-  comissão (só sobre as peças, arredondada ao centavo). Testes em
-  `tests/unit/payment-split.test.ts`.
-- `lib/mercadopago.ts`: `mpRequest` aceita `accessToken` para cobrar em nome da
-  loja. Sem ele, continua usando a conta da Artenós (comportamento atual).
+   | Nome | Valor | Tipo |
+   | --- | --- | --- |
+   | `MP_CLIENT_ID` | Client ID da aplicação | pública (mas deixe só no servidor) |
+   | `MP_CLIENT_SECRET` | Client Secret | 🔒 secreta |
+   | `MP_TOKEN_ENCRYPTION_KEY` | 32+ caracteres aleatórios (ex.: `openssl rand -base64 48`) | 🔒 secreta |
+   | `PAYMENTS_MODE` | `split` (ou `central` para desligar) | configuração |
 
-## A validar antes de implementar
+   **Não troque `MP_TOKEN_ENCRYPTION_KEY` depois que lojas conectarem**: os tokens
+   salvos deixariam de abrir e todas precisariam conectar de novo.
+3. Rode a migração `20261118_split_devolucoes.sql` no SQL Editor (depois da `20261117`).
+4. Redeploy. Os tokens das lojas são renovados pelo agendamento diário
+   `/api/cron/manutencao` (já está no `vercel.json`).
 
-1. **Pix no split**: testar no ambiente de testes do Mercado Pago se o Pix
-   aceita `application_fee` com o token da loja (a documentação não deixa claro).
-2. **Contador**: confirmar que a Artenós fatura só a comissão (8%) e como emitir
-   nota da comissão; a loja emite a nota da venda.
-3. **Mercado Pago (comercial)**: criar a aplicação de marketplace, confirmar
-   taxas e prazos de liberação de saldo para as lojas.
-4. **Carrinho com várias lojas**: no Pix, um QR Code por loja (o cliente paga 2
-   vezes) ou limitar o pagamento a uma loja por vez? No cartão, várias cobranças
-   em sequência. Decidir a experiência.
-5. **Prazo de segurança**: liberar o saldo da loja só depois da entrega + 7 dias
-   (direito de arrependimento) — conferir se o Mercado Pago permite configurar.
-6. **Lojas sem conta no Mercado Pago**: exigir a conexão para publicar peças?
-   Período de transição com o modelo atual?
+## Testar
 
-## Ordem de implementação (quando aprovado)
+1. Com uma conta de vendedor, *Meus repasses → Conectar Mercado Pago* (use uma conta
+   Mercado Pago **diferente** da conta da Artenós).
+2. Com outra conta (cliente), compre uma peça dessa loja. O formulário de cartão usa
+   a chave pública da loja automaticamente.
+3. Confira no Mercado Pago da loja o valor líquido e, na conta da Artenós, a comissão.
+4. Faça uma devolução de teste (abaixo) para conferir o estorno.
 
-1. **Aplicação no Mercado Pago**: criar a app de marketplace e guardar
-   `MP_CLIENT_ID`, `MP_CLIENT_SECRET` e a URL de retorno nas variáveis da Vercel.
-2. **Conectar conta (OAuth)**:
-   - tabela `seller_payment_accounts` (loja, id do usuário no Mercado Pago,
-     tokens **criptografados**, validade, situação) — lida só pelo servidor;
-   - botão "Conectar Mercado Pago" em Minha loja e rota de retorno
-     (`/api/mercadopago/oauth/callback`) que troca o código pelos tokens;
-   - renovação automática dos tokens (tarefa agendada) e aviso quando a conexão
-     cair.
-3. **Checkout por loja**: criar uma cobrança por loja com o token dela e
-   `application_fee` de `chargesByStore`; guardar cada pagamento ligado à compra.
-4. **Avisos do Mercado Pago (webhook)**: identificar a loja de cada aviso e
-   consultar o pagamento com o token dela; reembolso e contestação por loja.
-5. **Painel**: lojas conectadas/pendentes; repasses manuais só para quem ainda
-   estiver no modelo antigo.
-6. **Testes**: ambiente de testes do Mercado Pago com contas de teste (loja e
-   comprador), Pix e cartão, reembolso total e parcial, token expirado.
-7. **Ligar**: variável `PAYMENTS_MODE=split`, primeiro para lojas piloto.
+Para uma compra real barata, use o **frete de teste de R$ 0,50**: no Supabase →
+Edge Functions → Secrets, crie `SHIPPING_TEST_EMAILS` com o seu e-mail de cliente
+(separe vários por vírgula) e publique de novo a função
+(`supabase functions deploy calculate-shipping`). Só esses e-mails veem a opção
+"Frete de teste". Apague o segredo depois dos testes.
 
-## Referências
+## Devoluções e cancelamentos
 
-- Mercado Pago — integrar marketplace (split):
-  https://www.mercadopago.com.br/developers/pt/docs/split-payments/integration-configuration/integrate-marketplace
-- Mercado Pago — split 1:1:
-  https://www.mercadopago.com.br/developers/pt/docs/split-payments/split-1-1/integration-configuration/integrate-marketplace
+| Situação do pedido | Cliente pode | Fluxo |
+| --- | --- | --- |
+| Pago / em preparação | **Cancelar pedido** | Loja aceita → reembolso imediato (peças + frete) e estoque volta. Se já postou, a loja recusa informando o rastreio. |
+| Entregue há até 7 dias | **Solicitar devolução** (qualquer motivo) | Loja aceita → cliente envia de volta e informa o rastreio → loja clica *Recebi a peça · reembolsar*. |
+| Entregue há 8 a 90 dias | Devolução por defeito, avaria ou peça diferente do anúncio | Igual ao anterior. |
+| Loja recusou | **Pedir ajuda à Artenós** | Caso aparece em *Administração → Devoluções*; você reembolsa ou encerra com explicação. |
+
+- O reembolso é sempre do total do pedido daquela loja (peças + frete), feito pelo
+  Mercado Pago na conta de quem recebeu (loja no split, Artenós no central).
+- Repasse ainda não pago é cancelado. Se já foi pago (modelo central), o repasse fica
+  marcado "descontar da loja" para acerto.
+- Fotos e endereço de devolução são combinados na conversa do pedido.
+- Tudo fica no histórico do pedido e gera notificação.
+
+## Arquivos
+
+- `supabase/migrations/20261118_split_devolucoes.sql` e `supabase/tests/split_devolucoes.sql`
+- `lib/seller-accounts.ts`, `lib/token-crypto.ts` (OAuth e tokens cifrados), `lib/checkout-mode.ts` (split × central)
+- Rotas: `api/mercadopago/oauth/*`, `api/checkout/prepare`, `api/returns/refund`
+- Telas: carrinho, pagamento, `vendedor/repasses`, `vendedor/vendas`, `pedidos`,
+  `administracao/repasses`, `administracao/devolucoes`

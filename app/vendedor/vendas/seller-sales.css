@@ -537,3 +537,15 @@
   font-style: normal;
   cursor: pointer;
 }
+
+/* Devoluções e cancelamentos pendentes (components/returns.tsx) */
+.sales-returns {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: var(--an-alerta-fundo);
+}
+.sales-returns h2 { margin: 0; font-size: var(--an-fs-md); }
+.sales-returns > p { margin: 0; color: var(--an-text-muted); font-size: var(--an-fs-sm); line-height: 1.5; }

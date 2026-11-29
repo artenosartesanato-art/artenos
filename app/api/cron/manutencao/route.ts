@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '../../../../lib/supabase-admin';
 import { sendReviewReminders } from '../../../../lib/review-reminders';
+import { refreshExpiringAccounts } from '../../../../lib/seller-accounts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -20,12 +21,17 @@ async function handle(request: Request) {
     console.error('[manutencao] lembretes de avaliação:', reviewError);
     return null;
   });
+  // Renova os tokens do Mercado Pago das lojas conectadas (split) antes de vencerem.
+  const sellerTokens = await refreshExpiringAccounts().catch((tokenError) => {
+    console.error('[manutencao] tokens do Mercado Pago:', tokenError);
+    return null;
+  });
   const { data, error } = await getSupabaseAdmin().rpc('purge_expired_records');
   if (error) {
     console.error('[manutencao]', error.message);
-    return NextResponse.json({ error: 'Falha na limpeza.', reviews }, { status: 500 });
+    return NextResponse.json({ error: 'Falha na limpeza.', reviews, sellerTokens }, { status: 500 });
   }
-  return NextResponse.json({ removed: data, reviews });
+  return NextResponse.json({ removed: data, reviews, sellerTokens });
 }
 
 export const GET = handle;

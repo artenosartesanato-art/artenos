@@ -4,6 +4,7 @@ import { createPayment, MpError } from '../../../../lib/mercadopago';
 import { reconcilePayment } from '../../../../lib/payments';
 import { clientIp, sameOrigin } from '../../../../lib/request-guard';
 import { paymentAttemptAllowed } from '../../../../lib/payment-rate-limit';
+import { resolvePaymentRoute, type PaymentRoute } from '../../../../lib/checkout-mode';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -55,6 +56,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Esta compra é anterior à integração de frete. Entre em contato com o suporte.' }, { status: 409 });
   }
 
+  // Split (conta da loja) ou central (conta da Artenós): decidido uma vez e gravado na compra.
+  let route: PaymentRoute;
+  try {
+    route = await resolvePaymentRoute(checkout);
+  } catch (routeError) {
+    return NextResponse.json({ error: routeError instanceof Error ? routeError.message : 'Pagamento indisponível.' }, { status: 409 });
+  }
+
   // Só Pix e cartão. O Brick já é configurado assim, e aqui o servidor garante.
   const paymentMethodId = typeof formData.payment_method_id === 'string' ? formData.payment_method_id : '';
   const cardToken = typeof formData.token === 'string' ? formData.token : '';
@@ -100,6 +109,10 @@ export async function POST(request: Request) {
       })),
     },
   };
+  if (route.mode === 'split' && route.applicationFee > 0) {
+    // Comissão da Artenós: o Mercado Pago separa na hora e entrega o resto à loja.
+    payload.application_fee = route.applicationFee;
+  }
   if (isCard) {
     payload.token = cardToken;
     payload.installments = installments;
@@ -128,7 +141,7 @@ export async function POST(request: Request) {
     attemptId = String(claimedAttempt);
     payload.metadata = { artenos_attempt_id: attemptId };
     const deviceId = typeof body.deviceId === 'string' ? body.deviceId : undefined;
-    const payment = await createPayment(payload, String(attemptId), deviceId);
+    const payment = await createPayment(payload, String(attemptId), deviceId, route.accessToken);
     const result = await reconcilePayment(payment);
 
     return NextResponse.json({

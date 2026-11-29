@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { getSupabase } from '@/lib/supabase';
+import { MercadoPagoConnect } from '@/components/mercadopago-connect';
 import './repasses.css';
 
 type Payout = {
@@ -18,6 +19,8 @@ type Payout = {
   release_after: string;
   paid_at: string | null;
   last_error: string | null;
+  /** 'split:<pagamento>' quando o Mercado Pago pagou direto na conta da loja. */
+  mp_payout_id?: string | null;
   created_at: string;
 };
 
@@ -97,6 +100,7 @@ export default function RepassesPage() {
 
       {user && (
         <>
+          <MercadoPagoConnect />
           <section>
             <h2>Chave Pix para receber</h2>
             <form onSubmit={saveKey}>
@@ -127,7 +131,7 @@ export default function RepassesPage() {
                 <li key={p.id}>
                   {new Date(p.created_at).toLocaleString('pt-BR')} — vendas {brl(p.gross_amount)} − comissão Artenós{' '}
                   {brl(p.platform_fee)}{Number(p.item_fee || 0) > 0 ? ` (inclui ${brl(Number(p.item_fee))} de tarifa por item)` : ''} − taxa de pagamento {brl(p.gateway_fee)} = <strong>{brl(p.net_amount)}</strong> —{' '}
-                  {STATUS[p.status]}
+                  {p.mp_payout_id?.startsWith('split:') && p.status === 'paid' ? 'Recebido direto no Mercado Pago' : STATUS[p.status]}
                   {p.status === 'pending' && ` (liberado em ${new Date(p.release_after).toLocaleDateString('pt-BR')})`}
                   {p.last_error && ` — ${p.last_error}`}
                 </li>

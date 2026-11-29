@@ -509,3 +509,11 @@
   color: var(--an-text-muted);
   font-size: var(--an-fs-2xs);
 }
+
+/* Uma loja por vez: botão de pagamento no fim de cada loja */
+.cart-store-pay {
+  margin-top: var(--an-s-3, 12px);
+}
+.cart-split-note {
+  margin: 0;
+}

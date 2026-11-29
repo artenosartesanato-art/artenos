@@ -42,8 +42,8 @@ function accessToken() {
 
 export async function mpRequest<T>(
   path: string,
-  // accessToken: só para o split (caminho A, ainda não ligado): cobrar em nome
-  // da loja com o token que ela autorizou. Sem ele, usa a conta da Artenós (hoje).
+  // accessToken: no split, cobra/consulta em nome da loja com o token que ela autorizou
+  // (lib/seller-accounts.ts). Sem ele, usa a conta central da Artenós.
   init: { method?: string; body?: unknown; headers?: Record<string, string>; accessToken?: string } = {}
 ): Promise<T> {
   const response = await fetch(API + path, {
@@ -76,28 +76,45 @@ export async function mpRequest<T>(
   return body as T;
 }
 
-export function createPayment(body: Record<string, unknown>, idempotencyKey: string, deviceId?: string) {
+export function createPayment(body: Record<string, unknown>, idempotencyKey: string, deviceId?: string, accessToken?: string) {
   const headers: Record<string, string> = { 'X-Idempotency-Key': idempotencyKey };
   if (deviceId) headers['X-meli-session-id'] = deviceId; // ajuda na análise antifraude
-  return mpRequest<MpPayment>('/v1/payments', { method: 'POST', body, headers });
+  return mpRequest<MpPayment>('/v1/payments', { method: 'POST', body, headers, accessToken });
 }
 
-export function getPayment(id: string | number) {
-  return mpRequest<MpPayment>(`/v1/payments/${encodeURIComponent(String(id))}`);
+export function getPayment(id: string | number, accessToken?: string) {
+  return mpRequest<MpPayment>(`/v1/payments/${encodeURIComponent(String(id))}`, { accessToken });
+}
+
+export function cancelPayment(id: string | number, accessToken?: string) {
+  return mpRequest<MpPayment>(`/v1/payments/${encodeURIComponent(String(id))}`, {
+    method: 'PUT', body: { status: 'cancelled' }, accessToken,
+  });
+}
+
+// Reembolso total ou parcial (amount). No split, o Mercado Pago devolve também a
+// comissão proporcional da Artenós.
+export function refundPayment(id: string | number, amount: number, idempotencyKey: string, accessToken?: string) {
+  return mpRequest<{ id: number; amount?: number; status?: string }>(
+    `/v1/payments/${encodeURIComponent(String(id))}/refunds`,
+    { method: 'POST', body: { amount: Math.round(amount * 100) / 100 }, headers: { 'X-Idempotency-Key': idempotencyKey }, accessToken },
+  );
 }
 
 // Procura o pagamento mais recente de uma compra pela referência externa (id do checkout).
-export async function findPaymentByReference(reference: string) {
+export async function findPaymentByReference(reference: string, accessToken?: string) {
   const result = await mpRequest<{ results?: MpPayment[] }>(
-    `/v1/payments/search?external_reference=${encodeURIComponent(reference)}&sort=date_created&criteria=desc&limit=1`
+    `/v1/payments/search?external_reference=${encodeURIComponent(reference)}&sort=date_created&criteria=desc&limit=1`,
+    { accessToken },
   );
   return result.results?.[0] ?? null;
 }
 
-// Soma só as taxas cobradas de quem recebe (o marketplace). Se o comprador pagou a taxa, não entra.
+// Soma só as taxas do Mercado Pago cobradas de quem recebe. Se o comprador pagou a taxa,
+// não entra; a comissão da Artenós no split (application_fee) também não.
 export function gatewayFeeOf(payment: MpPayment) {
   const total = (payment.fee_details ?? [])
-    .filter((fee) => fee.fee_payer === 'collector')
+    .filter((fee) => fee.fee_payer === 'collector' && fee.type !== 'application_fee')
     .reduce((sum, fee) => sum + Number(fee.amount ?? 0), 0);
   return Math.round(total * 100) / 100;
 }

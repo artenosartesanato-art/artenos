@@ -1,0 +1,170 @@
+import 'server-only';
+import { getSupabaseAdmin } from './supabase-admin';
+import { decryptToken, encryptToken } from './token-crypto';
+
+export { signOAuthState, verifyOAuthState } from './token-crypto';
+
+// Split de pagamentos: cada loja conecta a própria conta do Mercado Pago (OAuth) e a
+// cobrança é feita em nome dela, com a comissão da Artenós em `application_fee`.
+//
+// Variáveis (só do servidor):
+//   PAYMENTS_MODE=split          liga o split (sem ela, tudo continua no modelo central)
+//   MP_CLIENT_ID / MP_CLIENT_SECRET   da aplicação da Artenós no Mercado Pago
+//   MP_TOKEN_ENCRYPTION_KEY      segredo longo e aleatório que cifra os tokens das lojas
+// Lojas que não conectaram continuam no modelo central (repasse manual).
+
+const API = 'https://api.mercadopago.com';
+
+export type SellerAccount = { artisanId: string; mpUserId: string; publicKey: string; accessToken: string };
+
+type TokenResponse = {
+  access_token: string;
+  refresh_token?: string;
+  public_key: string;
+  user_id: number | string;
+  expires_in?: number;
+  live_mode?: boolean;
+};
+
+export function oauthConfigured() {
+  return Boolean(process.env.MP_CLIENT_ID && process.env.MP_CLIENT_SECRET &&
+    (process.env.MP_TOKEN_ENCRYPTION_KEY ?? '').length >= 32 && siteUrl());
+}
+
+// Novas compras de lojas conectadas usam split só com PAYMENTS_MODE=split.
+export function splitEnabled() {
+  return process.env.PAYMENTS_MODE === 'split' && oauthConfigured();
+}
+
+function siteUrl() {
+  const url = (process.env.NEXT_PUBLIC_SITE_URL ?? '').replace(/\/$/, '');
+  return url.startsWith('https://') || url.startsWith('http://localhost') ? url : '';
+}
+
+export function oauthRedirectUri() {
+  return `${siteUrl()}/api/mercadopago/oauth/callback`;
+}
+
+export function authorizationUrl(state: string) {
+  const params = new URLSearchParams({
+    client_id: process.env.MP_CLIENT_ID ?? '',
+    response_type: 'code',
+    platform_id: 'mp',
+    state,
+    redirect_uri: oauthRedirectUri(),
+  });
+  return `https://auth.mercadopago.com.br/authorization?${params}`;
+}
+
+async function oauthToken(body: Record<string, string>) {
+  const response = await fetch(`${API}/oauth/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({
+      client_id: process.env.MP_CLIENT_ID,
+      client_secret: process.env.MP_CLIENT_SECRET,
+      ...body,
+    }),
+    cache: 'no-store',
+    signal: AbortSignal.timeout(20000),
+  });
+  const json = (await response.json().catch(() => ({}))) as Partial<TokenResponse> & { message?: string };
+  if (!response.ok || !json.access_token || !json.public_key || json.user_id === undefined) {
+    throw new Error(json.message || `Mercado Pago recusou a autorização (${response.status}).`);
+  }
+  return json as TokenResponse;
+}
+
+async function saveTokens(artisanId: string, token: TokenResponse) {
+  const { error } = await getSupabaseAdmin().from('seller_payment_accounts').upsert({
+    artisan_id: artisanId,
+    mp_user_id: String(token.user_id),
+    public_key: token.public_key,
+    access_token_enc: encryptToken(token.access_token),
+    refresh_token_enc: token.refresh_token ? encryptToken(token.refresh_token) : null,
+    expires_at: token.expires_in ? new Date(Date.now() + token.expires_in * 1000).toISOString() : null,
+    live_mode: token.live_mode ?? null,
+    status: 'active',
+    last_error: null,
+    connected_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  });
+  if (error) {
+    if (/seller_payment_accounts_mp_user_uidx|duplicate key/i.test(error.message)) {
+      throw new Error('Esta conta do Mercado Pago já está conectada a outra loja.');
+    }
+    throw new Error(error.message);
+  }
+}
+
+export async function connectWithCode(artisanId: string, code: string) {
+  const token = await oauthToken({ grant_type: 'authorization_code', code, redirect_uri: oauthRedirectUri() });
+  await saveTokens(artisanId, token);
+}
+
+type AccountRow = {
+  artisan_id: string; mp_user_id: string; public_key: string; access_token_enc: string;
+  refresh_token_enc: string | null; expires_at: string | null; status: string;
+};
+
+function toAccount(row: AccountRow | null): SellerAccount | null {
+  if (!row || row.status !== 'active' || !row.access_token_enc) return null;
+  return {
+    artisanId: row.artisan_id,
+    mpUserId: row.mp_user_id,
+    publicKey: row.public_key,
+    accessToken: decryptToken(row.access_token_enc),
+  };
+}
+
+export async function getActiveAccount(artisanId: string) {
+  const { data, error } = await getSupabaseAdmin().from('seller_payment_accounts')
+    .select('*').eq('artisan_id', artisanId).maybeSingle();
+  if (error) throw new Error(error.message);
+  return toAccount(data as AccountRow | null);
+}
+
+export async function getAccountByMpUser(mpUserId: string) {
+  const { data, error } = await getSupabaseAdmin().from('seller_payment_accounts')
+    .select('*').eq('mp_user_id', mpUserId).eq('status', 'active').maybeSingle();
+  if (error) throw new Error(error.message);
+  return toAccount(data as AccountRow | null);
+}
+
+// Token para consultar/cancelar/reembolsar o pagamento de uma compra.
+// undefined = conta central da Artenós.
+export async function accessTokenForCheckout(checkout: { payment_mode?: string | null; collector_artisan_id?: string | null }) {
+  if (checkout.payment_mode !== 'split' || !checkout.collector_artisan_id) return undefined;
+  const account = await getActiveAccount(checkout.collector_artisan_id);
+  if (!account) throw new Error('A loja desconectou o Mercado Pago. Resolva este pagamento pelo painel do Mercado Pago da loja.');
+  return account.accessToken;
+}
+
+// Renova os tokens que vencem em até 30 dias (eles duram cerca de 180 dias).
+export async function refreshExpiringAccounts(limit = 50) {
+  if (!oauthConfigured()) return { refreshed: 0, failed: 0 };
+  const admin = getSupabaseAdmin();
+  const soon = new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString();
+  const { data, error } = await admin.from('seller_payment_accounts')
+    .select('*').eq('status', 'active').lt('expires_at', soon).limit(limit);
+  if (error) throw new Error(error.message);
+  let refreshed = 0;
+  let failed = 0;
+  for (const row of (data ?? []) as AccountRow[]) {
+    try {
+      if (!row.refresh_token_enc) throw new Error('Sem refresh token: a loja precisa conectar de novo.');
+      const token = await oauthToken({ grant_type: 'refresh_token', refresh_token: decryptToken(row.refresh_token_enc) });
+      await saveTokens(row.artisan_id, token);
+      refreshed++;
+    } catch (refreshError) {
+      failed++;
+      const expired = row.expires_at ? new Date(row.expires_at).getTime() < Date.now() : false;
+      await admin.from('seller_payment_accounts').update({
+        last_error: String(refreshError instanceof Error ? refreshError.message : refreshError).slice(0, 300),
+        status: expired ? 'error' : 'active',
+        updated_at: new Date().toISOString(),
+      }).eq('artisan_id', row.artisan_id);
+    }
+  }
+  return { refreshed, failed };
+}

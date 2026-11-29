@@ -2,6 +2,8 @@
 
 import {
   AlertTriangle,
+  ArrowReturnLeft,
+  HandCoins,
   CircleSlash2,
   Flag,
   LifeBuoy,
@@ -65,6 +67,8 @@ const NAV: { title: string; items: NavItem[] }[] = [
       { label: "Aprovações", href: "/administracao/aprovacoes", icon: UserRoundCheck, badge: "waiting" },
       { label: "Vendedores", href: "/administracao/vendedores", icon: Store },
       { label: "Pedidos", href: "/administracao/pedidos", icon: Package },
+      { label: "Repasses", href: "/administracao/repasses", icon: HandCoins },
+      { label: "Devoluções", href: "/administracao/devolucoes", icon: ArrowReturnLeft },
       { label: "Clientes", href: "/administracao/clientes", icon: UserRound },
       { label: "Denúncias", href: "/administracao/denuncias", icon: Flag },
       { label: "Variações", href: "/administracao/variacoes", icon: Layers },

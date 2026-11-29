@@ -1,11 +1,14 @@
 import { NextResponse } from 'next/server';
 import { getPayment, MpError, verifyWebhookSignature } from '../../../../lib/mercadopago';
 import { reconcilePayment } from '../../../../lib/payments';
+import { getAccountByMpUser } from '../../../../lib/seller-accounts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-type NotificationBody = { type?: string; action?: string; data?: { id?: string | number } } | null;
+type NotificationBody = {
+  type?: string; action?: string; data?: { id?: string | number }; user_id?: string | number;
+} | null;
 
 // O Mercado Pago avisa aqui quando um pagamento muda de estado (aprovado, recusado, reembolsado...).
 // Configure em Suas integrações → Webhooks: https://SEU-DOMINIO/api/webhooks/mercadopago (evento "Pagamentos").
@@ -42,7 +45,10 @@ export async function POST(request: Request) {
   if (type !== 'payment' || !dataId) return NextResponse.json({ ignored: true });
 
   try {
-    const payment = await getPayment(dataId);
+    // Split: o aviso traz o user_id da loja que recebeu; consulta com o token dela.
+    const collector = body?.user_id !== undefined ? String(body.user_id) : url.searchParams.get('user_id');
+    const account = collector ? await getAccountByMpUser(collector).catch(() => null) : null;
+    const payment = await getPayment(dataId, account?.accessToken);
     const result = await reconcilePayment(payment);
     return NextResponse.json({ ok: true, ...result });
   } catch (error) {

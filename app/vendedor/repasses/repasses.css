@@ -15,3 +15,5 @@
 .seller-payouts .seller-payouts-key { flex: 1; min-width: 220px; }
 .seller-payouts > p { color: var(--an-text-muted); }
 .seller-payouts section { background: var(--an-surface); border: 0; box-shadow: var(--an-shadow-sm); }
+.seller-payouts .mp-connect p { line-height: 1.6; margin: 0 0 14px; }
+.seller-payouts .mp-connect .an-btn--ghost { background: transparent; color: var(--artenos-marrom); border: 1px solid #cab8a8; }

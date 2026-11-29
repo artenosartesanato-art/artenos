@@ -48,6 +48,7 @@ export default function CarrinhoPage() {
   const [finishing, setFinishing] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
   const [openCheckoutKey, setOpenCheckoutKey] = useState(0);
+  const [payingStore, setPayingStore] = useState<string | null>(null);
   const [shippingGroups, setShippingGroups] = useState<ShippingGroup[]>([]);
   const [selectedShipping, setSelectedShipping] = useState<Record<string, string>>({});
   const [selectingQuote, setSelectingQuote] = useState<string | null>(null);
@@ -176,14 +177,17 @@ export default function CarrinhoPage() {
     }
   }
 
-  async function checkout() {
+  // Uma loja por vez: cada compra (e cada Pix/cartão) é de uma loja só.
+  async function checkout(artisanId: string) {
     if (finishingRef.current) return;
-    if (shippingGroups.length === 0 || shippingGroups.some((group) => group.error || !selectedShipping[group.artisanId])) {
-      setCheckoutError("Escolha uma opção de entrega para cada loja antes de continuar.");
+    const store = shippingGroups.find((group) => group.artisanId === artisanId);
+    if (!store || store.error || !selectedShipping[artisanId]) {
+      setCheckoutError("Escolha uma opção de entrega para esta loja antes de continuar.");
       return;
     }
     finishingRef.current = true;
     setFinishing(true);
+    setPayingStore(artisanId);
     setCheckoutError("");
     const supabase = getSupabase();
     try {
@@ -196,7 +200,11 @@ export default function CarrinhoPage() {
           : "Não foi possível verificar o pagamento agora. Tente novamente.");
         return;
       }
-      const { data, error } = await supabase.rpc("create_checkout_from_cart");
+      let { data, error } = await supabase.rpc("create_checkout_from_cart", { p_artisan_id: artisanId });
+      // Banco ainda sem a migração 20261118: só dá para pagar o carrinho inteiro (uma loja).
+      if (error?.code === "PGRST202" && shippingGroups.length === 1) {
+        ({ data, error } = await supabase.rpc("create_checkout_from_cart"));
+      }
       if (error) {
         setCheckoutError(/compra antiga em aberto|pagamento em andamento/i.test(error.message)
           ? "Há uma compra anterior em aberto. Conclua ou cancele essa compra no aviso abaixo antes de finalizar outra."
@@ -213,11 +221,13 @@ export default function CarrinhoPage() {
       router.push(`/pagamento/${data}`);
     } finally {
       setFinishing(false);
+      setPayingStore(null);
       finishingRef.current = false;
     }
   }
 
   const groups = useMemo(() => groupCartByStore(cart, shippingGroups), [cart, shippingGroups]);
+  const singleStoreId = groups[0]?.items[0]?.artisan_id ?? groups[0]?.shipping?.artisanId ?? "";
   const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
   const productsCents = cart.reduce((sum, item) => sum + toCents(item.unit_price) * item.quantity, 0);
   const shippingCents = shippingGroups.reduce((sum, group) => {
@@ -229,6 +239,11 @@ export default function CarrinhoPage() {
     shippingGroups.every((group) => !group.error && Boolean(selectedShipping[group.artisanId]));
   const blockedItems = cart.filter((item) => !item.product_active || item.needs_option || item.quantity > cartItemLimit(item));
   const canCheckout = !finishing && shippingReady && blockedItems.length === 0;
+  // Loja pronta para pagar: frete escolhido e nenhum item bloqueado nela.
+  const storeReady = (artisanId: string) => Boolean(artisanId) && !finishing &&
+    !shippingLoading && shippingGroups.some((group) => group.artisanId === artisanId && !group.error) &&
+    Boolean(selectedShipping[artisanId]) &&
+    !blockedItems.some((item) => item.artisan_id === artisanId);
   const checkoutHint = blockedItems.length
     ? "Remova ou ajuste os itens indisponíveis para continuar."
     : !/^\d{8}$/.test(cep)
@@ -316,6 +331,7 @@ export default function CarrinhoPage() {
                 const selected = group.shipping?.options.find((option) => option.id === selectedShipping[group.shipping?.artisanId ?? ""]);
                 const groupCents = group.productsCents + (selected ? toCents(selected.price) : 0);
                 const headingId = `loja-${groupIndex}`;
+                const storeId = group.items[0]?.artisan_id ?? group.shipping?.artisanId ?? "";
                 return (
                   <section className="cart-store" key={group.key} aria-labelledby={headingId}>
                     <header className="cart-store-header">
@@ -411,6 +427,15 @@ export default function CarrinhoPage() {
                       <span>Subtotal da loja {selected ? "com frete" : "(sem frete)"}</span>
                       <strong>{brl(groupCents)}</strong>
                     </footer>
+                    {groups.length > 1 && (
+                      <button type="button" className="an-btn an-btn--block cart-store-pay"
+                        disabled={!storeReady(storeId)}
+                        aria-busy={payingStore === storeId}
+                        onClick={() => void checkout(storeId)}>
+                        {payingStore === storeId ? <LoaderCircle className="spin" size={17} /> : <LockKeyhole size={16} />}
+                        {payingStore === storeId ? "Abrindo pagamento…" : `Pagar ${group.storeName} · ${brl(groupCents)}`}
+                      </button>
+                    )}
                   </section>
                 );
               })}
@@ -432,11 +457,18 @@ export default function CarrinhoPage() {
                 </div>
               )}
               <OpenCheckoutNotice userId={userId} refreshKey={openCheckoutKey} onCancelled={() => { setCheckoutError(""); void refresh(); }} />
-              <button type="button" className="an-btn an-btn--lg an-btn--block cart-checkout" onClick={() => void checkout()}
-                disabled={!canCheckout} aria-busy={finishing} aria-describedby={checkoutHint ? "checkout-hint" : undefined}>
-                {finishing ? <LoaderCircle className="spin" size={18} /> : <LockKeyhole size={17} />}
-                {finishing ? "Abrindo pagamento…" : "Ir para o pagamento"}
-              </button>
+              {groups.length > 1 ? (
+                <p className="an-alert an-alert--info cart-split-note">
+                  Cada loja é paga separadamente, com o seu próprio Pix ou cartão. Use o botão &quot;Pagar&quot; no fim de cada loja.
+                </p>
+              ) : (
+                <button type="button" className="an-btn an-btn--lg an-btn--block cart-checkout"
+                  onClick={() => void checkout(singleStoreId)}
+                  disabled={!canCheckout} aria-busy={finishing} aria-describedby={checkoutHint ? "checkout-hint" : undefined}>
+                  {finishing ? <LoaderCircle className="spin" size={18} /> : <LockKeyhole size={17} />}
+                  {finishing ? "Abrindo pagamento…" : "Ir para o pagamento"}
+                </button>
+              )}
               {checkoutHint && <p className="cart-checkout-hint" id="checkout-hint">{checkoutHint}</p>}
               <ul className="cart-summary-notes">
                 <li>Pix ou cartão via Mercado Pago, na próxima etapa.</li>
@@ -446,9 +478,12 @@ export default function CarrinhoPage() {
 
             <div className="cart-mobile-bar" aria-hidden="true">
               <span><small>Total</small><strong>{brl(productsCents + (shippingReady ? shippingCents : 0))}</strong></span>
-              <button type="button" className="an-btn" tabIndex={-1} disabled={!canCheckout} onClick={() => void checkout()}>
-                {finishing ? "Abrindo…" : "Pagamento"}
-              </button>
+              {groups.length === 1 && (
+                <button type="button" className="an-btn" tabIndex={-1} disabled={!canCheckout}
+                  onClick={() => void checkout(singleStoreId)}>
+                  {finishing ? "Abrindo…" : "Pagamento"}
+                </button>
+              )}
             </div>
           </div>
         )}

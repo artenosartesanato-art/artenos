@@ -29,6 +29,8 @@ import { OrderReviewPanel, type Reviewable } from "@/components/order-review-pan
 import { MyQuoteRequests } from "@/components/custom-quotes";
 import { customOrderStage, STAGE_LABEL } from "@/lib/production-status";
 import { OpenCheckoutNotice } from "@/components/open-checkout-notice";
+import { RequestReturnForm, ReturnCard, useReturnRequests } from "@/components/returns";
+import { OPEN_RETURN_STATUSES, type ReturnRequest } from "@/lib/returns";
 
 type AccountType = "client" | "artisan";
 type OrderStatus =
@@ -157,6 +159,8 @@ export default function OrdersPage() {
     if (target && /^[0-9a-f-]{36}$/i.test(target)) queueMicrotask(() => setExpanded(target));
   }, []);
   const orderRequest = useRef(0);
+  // Devoluções e cancelamentos dos pedidos (migração 20261118).
+  const returns = useReturnRequests("mine", Boolean(authReady && userId));
 
   useEffect(() => {
     const request = ++orderRequest.current;
@@ -273,7 +277,10 @@ export default function OrdersPage() {
                   <OrderCard key={order.id} order={order} expanded={expanded === order.id}
                     onToggle={() => setExpanded(expanded === order.id ? null : order.id)}
                     reviews={reviewables.filter((row) => row.order_id === order.id)}
-                    onReviewSaved={() => setReviewTick((value) => value + 1)} />
+                    onReviewSaved={() => setReviewTick((value) => value + 1)}
+                    returnsAvailable={returns.available && !returns.loading}
+                    returns={returns.requests.filter((row) => row.order_id === order.id && row.my_role === "client")}
+                    onReturnsChanged={returns.reload} />
                 ))}
               </section>
             ) : (
@@ -300,12 +307,18 @@ function OrderCard({
   onToggle,
   reviews,
   onReviewSaved,
+  returnsAvailable,
+  returns,
+  onReturnsChanged,
 }: {
   order: Order;
   expanded: boolean;
   onToggle: () => void;
   reviews: Reviewable[];
   onReviewSaved: () => void;
+  returnsAvailable: boolean;
+  returns: ReturnRequest[];
+  onReturnsChanged: () => void;
 }) {
   const { sellerPanelAvailable } = useMarketplace();
   const firstItem = order.items[0];
@@ -469,6 +482,14 @@ function OrderCard({
             </div>
           </section>
           {order.status === "delivered" && <OrderReviewPanel rows={reviews} onSaved={onReviewSaved} />}
+          {returnsAvailable && (returns.length > 0 || order.status !== "refunded") && (
+            <section className="order-returns" aria-label="Devolução ou cancelamento">
+              {returns.map((request) => <ReturnCard key={request.id} request={request} onChanged={onReturnsChanged} />)}
+              {!returns.some((request) => OPEN_RETURN_STATUSES.includes(request.status) || request.status === "rejected") && (
+                <RequestReturnForm order={order} onDone={onReturnsChanged} />
+              )}
+            </section>
+          )}
         </div>
       )}
     </article>

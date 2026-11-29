@@ -61,7 +61,11 @@ export default function PagamentoPage() {
   const [message, setMessage] = useState('Carregando...');
   const [copied, setCopied] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  // Chave pública de quem recebe (a loja, no split; a Artenós, no modelo central).
+  const [publicKey, setPublicKey] = useState<string | null>(null);
+  const [prepareError, setPrepareError] = useState('');
   const syncing = useRef(false);
+  const initializedKey = useRef<string | null>(null);
 
   // ---------- carregar a compra ----------
   const load = useCallback(async () => {
@@ -134,10 +138,35 @@ export default function PagamentoPage() {
     }
   }, [supabase, checkoutId, load]);
 
+  // Antes de mostrar o formulário: o servidor decide split × central e devolve a chave certa.
   useEffect(() => {
-    const publicKey = process.env.NEXT_PUBLIC_MP_PUBLIC_KEY;
-    if (publicKey) initMercadoPago(publicKey, { locale: 'pt-BR' });
+    if (checkout?.status !== 'pending' || publicKey) return;
+    let active = true;
+    void (async () => {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) return;
+      const response = await fetch('/api/checkout/prepare', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` },
+        body: JSON.stringify({ checkoutId }),
+      });
+      const result = (await response.json().catch(() => ({}))) as { publicKey?: string; error?: string };
+      if (!active) return;
+      if (!response.ok || !result.publicKey) {
+        setPrepareError(result.error ?? 'Não foi possível carregar o formulário de pagamento.');
+        return;
+      }
+      if (initializedKey.current !== result.publicKey) {
+        initMercadoPago(result.publicKey, { locale: 'pt-BR' });
+        initializedKey.current = result.publicKey;
+      }
+      setPrepareError('');
+      setPublicKey(result.publicKey);
+    })();
+    return () => { active = false; };
+  }, [checkout?.status, publicKey, supabase, checkoutId]);
 
+  useEffect(() => {
     const timer = window.setTimeout(() => {
       load().then((loaded) => {
         if (loaded && loaded.status !== 'approved') void sync();
@@ -343,12 +372,13 @@ export default function PagamentoPage() {
         <section className="payment-card">
           {summary}
           <h2>Forma de pagamento</h2>
-          {process.env.NEXT_PUBLIC_MP_PUBLIC_KEY ? <Payment
+          {publicKey ? <Payment
+            key={publicKey}
             initialization={initialization}
             customization={customization}
             onSubmit={onSubmit}
             onError={() => setMessage('Não foi possível carregar o formulário de pagamento. Atualize a página ou tente novamente em instantes.')}
-          /> : <p role="alert">Pagamento temporariamente indisponível. A chave pública do Mercado Pago precisa ser configurada.</p>}
+          /> : prepareError ? <p role="alert">{prepareError}</p> : <p role="status">Preparando o pagamento…</p>}
         </section>
       )}
       {checkout && ['pending', 'awaiting_payment'].includes(checkout.status) && (

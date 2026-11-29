@@ -22,6 +22,8 @@ import { useSellerProfile } from "@/components/seller-shell";
 import { getSupabase } from "@/lib/supabase";
 import { withOrderItemDetails, type OrderItemDetails } from "@/lib/order-items";
 import { customOrderStage, nextProductionStep, STAGE_LABEL } from "@/lib/production-status";
+import { ReturnCard, useReturnRequests } from "@/components/returns";
+import { OPEN_RETURN_STATUSES } from "@/lib/returns";
 import "./seller-sales.css";
 
 type OrderStatus =
@@ -140,6 +142,7 @@ function formatCep(value: string | null) {
 
 export default function SellerSalesPage() {
   const profile = useSellerProfile();
+  const returns = useReturnRequests("mine");
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -305,6 +308,9 @@ export default function SellerSalesPage() {
     }
   }
 
+  const sellerReturns = returns.requests.filter((request) => request.my_role === "artisan");
+  const openReturns = sellerReturns.filter((request) => OPEN_RETURN_STATUSES.includes(request.status));
+
   return (
     <div className="seller-sales">
       <header className="sales-heading">
@@ -317,6 +323,21 @@ export default function SellerSalesPage() {
           </p>
         </div>
       </header>
+      {openReturns.length > 0 && (
+        <section className="sales-returns" aria-labelledby="sales-returns-title">
+          <h2 id="sales-returns-title">Devoluções e cancelamentos ({openReturns.length})</h2>
+          <p>
+            Responda em até 2 dias úteis. Cancelamento antes do envio: ao aceitar, o cliente é reembolsado na hora.
+            Devolução: aceite, aguarde a peça e confirme o recebimento para reembolsar.
+          </p>
+          <div className="return-list">
+            {openReturns.map((request) => (
+              <ReturnCard key={request.id} request={request} showOrder
+                onChanged={() => { returns.reload(); void loadOrders(); }} />
+            ))}
+          </div>
+        </section>
+      )}
       <section className="sales-summary" aria-label="Resumo das vendas">
         <article>
           <Clock3 size={21} />
