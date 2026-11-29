@@ -2457,3 +2457,14 @@ input[type="number"]::-webkit-outer-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
+
+/* Aviso de pagamento em aberto (components/open-checkout-notice.tsx) */
+.open-checkout-notice > div {
+  display: grid;
+  gap: var(--an-s-2);
+}
+.open-checkout-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--an-s-2);
+}

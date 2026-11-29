@@ -15,6 +15,7 @@ import { requestShippingQuotes } from "@/lib/shipping-quote";
 import { findBlockedTerm, moderationError } from "@/lib/moderation";
 import { NOTES_MAX_LENGTH } from "@/lib/rich-text";
 import { accessHref } from "@/lib/navigation";
+import { OpenCheckoutNotice } from "@/components/open-checkout-notice";
 import "../storefront.css";
 import "../carrinho/cart.css";
 
@@ -43,6 +44,7 @@ export default function BuyNowPage() {
   const [notes, setNotes] = useState("");
   const [finishing, setFinishing] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
+  const [openCheckoutKey, setOpenCheckoutKey] = useState(0);
   const finishingRef = useRef(false);
 
   const load = useCallback(async () => {
@@ -114,13 +116,14 @@ export default function BuyNowPage() {
       const { data, error } = await supabase.rpc("create_checkout_from_item", { p_quote_id: quoteId });
       if (error) {
         throw new Error(/pagamento em andamento/i.test(error.message)
-          ? "Você tem um pagamento em andamento. Conclua ou cancele essa compra em Pedidos antes de abrir outra."
+          ? "Você tem um pagamento em andamento. Conclua ou cancele essa compra no aviso abaixo antes de abrir outra."
           : /frete válido/i.test(error.message) ? "O frete expirou. Escolha a entrega de novo."
             : getCartErrorMessage(error));
       }
       router.push(`/pagamento/${data}`);
     } catch (error) {
       setCheckoutError(error instanceof Error ? error.message : "Não foi possível abrir o pagamento.");
+      setOpenCheckoutKey((key) => key + 1);
       if (/frete/i.test(String(error))) void calculate();
     } finally {
       setFinishing(false);
@@ -262,6 +265,7 @@ export default function BuyNowPage() {
                 <div className="cart-summary-total"><dt>Total</dt><dd>{brl(totalCents)}</dd></div>
               </dl>
               {checkoutError && <div className="an-alert an-alert--error" role="alert"><AlertTriangle size={17} /><span>{checkoutError}</span></div>}
+              <OpenCheckoutNotice userId={userId} refreshKey={openCheckoutKey} onCancelled={() => setCheckoutError("")} />
               <button type="button" className="an-btn an-btn--lg an-btn--block cart-checkout" onClick={() => void pay()}
                 disabled={blocked || !quoteId || finishing} aria-busy={finishing}>
                 {finishing ? <LoaderCircle className="spin" size={18} /> : <LockKeyhole size={17} />}

@@ -31,6 +31,7 @@ import { OptimizedImage } from "@/components/optimized-image";
 import { GuestCartView } from "@/components/guest-cart-view";
 import { CartItemNotes } from "@/components/cart-item-notes";
 import { requestShippingQuotes } from "@/lib/shipping-quote";
+import { OpenCheckoutNotice } from "@/components/open-checkout-notice";
 
 const formatCep = (cep: string) => cep.replace(/(\d{5})(\d{3})/, "$1-$2");
 const days = (min: number, max: number) => (min === max ? `${max} ${max === 1 ? "dia útil" : "dias úteis"}` : `${min} a ${max} dias úteis`);
@@ -46,6 +47,7 @@ export default function CarrinhoPage() {
   const finishingRef = useRef(false);
   const [finishing, setFinishing] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
+  const [openCheckoutKey, setOpenCheckoutKey] = useState(0);
   const [shippingGroups, setShippingGroups] = useState<ShippingGroup[]>([]);
   const [selectedShipping, setSelectedShipping] = useState<Record<string, string>>({});
   const [selectingQuote, setSelectingQuote] = useState<string | null>(null);
@@ -196,9 +198,10 @@ export default function CarrinhoPage() {
       }
       const { data, error } = await supabase.rpc("create_checkout_from_cart");
       if (error) {
-        setCheckoutError(/compra antiga em aberto/i.test(error.message)
-          ? "Há uma compra anterior em aberto. Ela precisa ser concluída ou cancelada antes de finalizar outra."
+        setCheckoutError(/compra antiga em aberto|pagamento em andamento/i.test(error.message)
+          ? "Há uma compra anterior em aberto. Conclua ou cancele essa compra no aviso abaixo antes de finalizar outra."
           : getCartErrorMessage(error));
+        setOpenCheckoutKey((key) => key + 1);
         await refresh();
         await calculateShipping();
         return;
@@ -428,6 +431,7 @@ export default function CarrinhoPage() {
                   <AlertTriangle size={17} /><span>{checkoutError}</span>
                 </div>
               )}
+              <OpenCheckoutNotice userId={userId} refreshKey={openCheckoutKey} onCancelled={() => { setCheckoutError(""); void refresh(); }} />
               <button type="button" className="an-btn an-btn--lg an-btn--block cart-checkout" onClick={() => void checkout()}
                 disabled={!canCheckout} aria-busy={finishing} aria-describedby={checkoutHint ? "checkout-hint" : undefined}>
                 {finishing ? <LoaderCircle className="spin" size={18} /> : <LockKeyhole size={17} />}

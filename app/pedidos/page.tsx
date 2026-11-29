@@ -28,6 +28,7 @@ import { withOrderItemDetails, type OrderItemDetails } from "@/lib/order-items";
 import { OrderReviewPanel, type Reviewable } from "@/components/order-review-panel";
 import { MyQuoteRequests } from "@/components/custom-quotes";
 import { customOrderStage, STAGE_LABEL } from "@/lib/production-status";
+import { OpenCheckoutNotice } from "@/components/open-checkout-notice";
 
 type AccountType = "client" | "artisan";
 type OrderStatus =
@@ -210,6 +211,7 @@ export default function OrdersPage() {
           <h1>Meus pedidos</h1>
           <p>Acompanhe cada compra do pagamento confirmado até a entrega. Cada loja envia o seu pedido separadamente.</p>
         </header>
+        {authReady && userId && <OpenCheckoutNotice userId={userId} />}
 
         {!authReady || (userId && loading) ? (
           <div className="orders-list" role="status" aria-label="Carregando pedidos">
