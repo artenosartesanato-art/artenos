@@ -109,6 +109,14 @@ Deno.serve(async (request) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
+    // Frete de teste: só para os e-mails listados no segredo SHIPPING_TEST_EMAILS
+    // (separados por vírgula). Serve para fazer uma compra real de ponta a ponta com
+    // valor baixo. Ninguém mais vê essa opção. Deixe o segredo vazio para desligar.
+    const testEmails = (Deno.env.get("SHIPPING_TEST_EMAILS") ?? "")
+      .split(",").map((email) => email.trim().toLowerCase()).filter(Boolean);
+    const offerTestShipping = Boolean(userData.user.email) &&
+      testEmails.includes(String(userData.user.email).toLowerCase());
+
     const results = [];
     for (const [artisanId, items] of grouped) {
       const reference = items[0];
@@ -159,8 +167,11 @@ Deno.serve(async (request) => {
         }),
         signal: AbortSignal.timeout(20000),
       });
-      const providerBody = (await providerResponse.json()) as MelhorEnvioService[] | { message?: string };
-      if (!providerResponse.ok || !Array.isArray(providerBody)) {
+      const providerJson = (await providerResponse.json().catch(() => ({}))) as MelhorEnvioService[] | { message?: string };
+      const providerFailed = !providerResponse.ok || !Array.isArray(providerJson);
+      const providerBody: MelhorEnvioService[] | { message?: string } =
+        providerFailed && offerTestShipping ? [] : providerJson;
+      if ((providerFailed && !offerTestShipping) || !Array.isArray(providerBody)) {
         const message = Array.isArray(providerBody) ? "" : providerBody.message;
         results.push({
           artisanId,
@@ -203,6 +214,25 @@ Deno.serve(async (request) => {
           total_delivery_max_days: carrierMax + productionDays,
         }];
       });
+
+      if (offerTestShipping) {
+        validServices.push({
+          client_id: userData.user.id,
+          artisan_id: artisanId,
+          provider: "teste",
+          destination_cep: destinationCep,
+          cart_signature: reference.cart_signature,
+          service_id: 0,
+          service_name: "Frete de teste (combinar entrega)",
+          company_name: "Artenós · teste",
+          price: 0.5,
+          carrier_delivery_min_days: 1,
+          carrier_delivery_max_days: 3,
+          production_time_days: productionDays,
+          total_delivery_min_days: 1 + productionDays,
+          total_delivery_max_days: 3 + productionDays,
+        });
+      }
 
       if (validServices.length === 0) {
         results.push({
