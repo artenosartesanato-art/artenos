@@ -109,3 +109,14 @@ Contas antigas continuam entrando com a senha atual; a regra vale ao criar ou tr
 - Envio: o banco recusa marcar "A caminho"/"Saiu para entrega" sem código de rastreio (4+ caracteres). A checagem é no fim
   da transação, então funciona com a função `update_order_fulfillment` atual.
 - Teste local: `psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/retirada_rastreio.sql`.
+
+## Novembro/2026 — correções da auditoria de segurança
+
+| Arquivo | O que faz |
+|---|---|
+| `supabase/migrations/20261130_correcoes_auditoria.sql` | Cadastro ignora `approval_status` vindo do navegador; remove `checkout_cart()` e a política "TESTE - cliente cria pedido"; fecha a consulta anônima de CPF/CNPJ; hora das mensagens sempre do servidor; loja em exclusão sai da vitrine e não edita peças; fotos da peça só do Storage do projeto; devolução não reembolsa duas vezes o mesmo pedido; estorno total no Mercado Pago passa a cancelar/reembolsar os pedidos e devolver o estoque |
+
+- **Publique o site antes** de rodar esta migração (o cadastro deixou de chamar `is_registration_document_available`).
+- Rode **por último**, depois de `20261119_retirada_rastreio.sql`. Pode ser repetida. Se algum script antigo for rodado de novo, rode esta em seguida (o `validar_migracoes.sql` acusa).
+- Se o Supabase usar domínio próprio (não `*.supabase.co`), ajuste `product_image_url_ok` antes de rodar.
+- Teste local: `psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/correcoes_auditoria.sql`.

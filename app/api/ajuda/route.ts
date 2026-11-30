@@ -67,10 +67,13 @@ export async function POST(request: Request) {
       jobs.push(sendEmail({
         to: ticket.email,
         subject: `Recebemos sua mensagem — protocolo ${protocol}`,
-        html: `<p>Olá, ${escapeHtml(ticket.name.split(/\s+/)[0] ?? '')}!</p>` +
-          `<p>Recebemos sua mensagem na Central de Ajuda da Artenós. Seu protocolo é <strong>${protocol}</strong>.</p>` +
+        // O endereço não foi confirmado por quem enviou o formulário: a confirmação não repete
+        // nome nem texto digitados, para não virar um jeito de mandar mensagem de terceiros em nome da Artenós.
+        html: `<p>Olá!</p>` +
+          `<p>Recebemos uma mensagem na Central de Ajuda da Artenós com este endereço de e-mail. O protocolo é <strong>${protocol}</strong>.</p>` +
+          `<p><em>Assunto: ${escapeHtml(SUPPORT_TOPICS[ticket.topic])}</em></p>` +
           `<p>Responderemos neste e-mail. Se precisar complementar, responda a esta mensagem informando o protocolo.</p>` +
-          `<p><em>Assunto: ${escapeHtml(SUPPORT_TOPICS[ticket.topic])}</em></p><blockquote>${body}</blockquote>`,
+          `<p>Se não foi você que escreveu, ignore este e-mail.</p>`,
       }));
       const results = await Promise.allSettled(jobs);
       for (const result of results) if (result.status === 'rejected') console.error('[ajuda] e-mail não enviado:', result.reason);

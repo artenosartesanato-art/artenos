@@ -291,7 +291,7 @@ end $$;
 revoke all on function public.record_checkout_payment(uuid,uuid,text,text,text,text,text,text,timestamptz)
   from public,anon,authenticated;
 grant execute on function public.record_checkout_payment(uuid,uuid,text,text,text,text,text,text,timestamptz) to service_role;
-revoke execute on function public.checkout_cart() from public, anon, authenticated;
+drop function if exists public.checkout_cart(); -- compra de teste sem pagamento: removida (auditoria 11/2026)
 revoke all on function public.cancel_reserved_checkout(uuid,boolean) from public,anon,authenticated;
 revoke all on function public.release_unstarted_checkouts() from public,anon,authenticated;
 revoke all on function public.begin_checkout_payment(uuid) from public,anon,authenticated;

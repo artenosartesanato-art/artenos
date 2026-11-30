@@ -49,7 +49,7 @@ export async function POST(request: Request) {
     const collector = body?.user_id !== undefined ? String(body.user_id) : url.searchParams.get('user_id');
     const account = collector ? await getAccountByMpUser(collector).catch(() => null) : null;
     const payment = await getPayment(dataId, account?.accessToken);
-    const result = await reconcilePayment(payment);
+    const result = await reconcilePayment(payment, { fetchedWithSellerMpUserId: account?.mpUserId ?? null });
     return NextResponse.json({ ok: true, ...result });
   } catch (error) {
     // 404 = pagamento que não existe (ex.: o teste de notificação do painel). Responder 200 evita reenvios.

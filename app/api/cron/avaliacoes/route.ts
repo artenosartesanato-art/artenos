@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { cronAuthorized } from '../../../../lib/cron-auth';
 import { sendReviewReminders } from '../../../../lib/review-reminders';
 
 export const runtime = 'nodejs';
@@ -8,8 +9,7 @@ export const dynamic = 'force-dynamic';
 // /api/cron/manutencao; esta rota serve para rodar à mão.
 // Proteção: Authorization: Bearer <CRON_SECRET>.
 async function handle(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) {
+  if (!cronAuthorized(request)) {
     return NextResponse.json({ error: 'Não autorizado.' }, { status: 401 });
   }
   try {

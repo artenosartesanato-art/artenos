@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { cronAuthorized } from '../../../../lib/cron-auth';
 import { getSupabaseAdmin } from '../../../../lib/supabase-admin';
 import { sendReviewReminders } from '../../../../lib/review-reminders';
 import { refreshExpiringAccounts } from '../../../../lib/seller-accounts';
@@ -12,8 +13,7 @@ export const dynamic = 'force-dynamic';
 // tinham agendamento próprio. Rode uma vez por dia (vercel.json).
 // Authorization: Bearer <CRON_SECRET>.
 async function handle(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) {
+  if (!cronAuthorized(request)) {
     return NextResponse.json({ error: 'Não autorizado.' }, { status: 401 });
   }
   // Lembretes primeiro e independentes: uma falha na limpeza não impede os avisos.

@@ -23,10 +23,37 @@ export const payoutHoldDays = () => numberEnv('PAYOUT_HOLD_DAYS', 0, 0, 90);
 
 export type ReconcileResult = { handled: boolean; checkoutStatus?: string; reason?: string };
 
+// De que conta o pagamento foi consultado. O webhook informa a loja (user_id do aviso, que não é
+// assinado pelo Mercado Pago); as rotas internas usam o token certo da própria compra.
+export type ReconcileOptions = { fetchedWithSellerMpUserId?: string | null };
+
+// O dinheiro tem de ter caído na conta que a compra espera: no split, a conta da loja gravada
+// em collector_mp_user_id; no modo central, a conta da Artenós (nunca a conta de uma loja).
+function collectorMismatch(
+  checkout: { payment_mode?: string | null; collector_mp_user_id?: string | null },
+  payment: MpPayment,
+  options: ReconcileOptions,
+): string | null {
+  const collector = payment.collector_id === undefined || payment.collector_id === null
+    ? null : String(payment.collector_id);
+  const fetchedWith = options.fetchedWithSellerMpUserId ?? null;
+  if (checkout.payment_mode === 'split') {
+    const expected = checkout.collector_mp_user_id ?? null;
+    if (!expected) return 'compra split sem conta recebedora registrada';
+    if (collector !== expected) return 'pagamento recebido por outra conta';
+    if (fetchedWith && fetchedWith !== expected) return 'aviso de outra loja';
+    return null;
+  }
+  if (fetchedWith) return 'pagamento de conta de loja em compra central';
+  const central = process.env.MP_CENTRAL_USER_ID?.trim();
+  if (central && collector !== central) return 'pagamento recebido por outra conta';
+  return null;
+}
+
 // Ponto único que transforma "o que o Mercado Pago diz" em "o que acontece no Artenós".
 // Chamado pelo webhook, pela rota de pagamento e pela rota de sincronização. Pode rodar várias vezes
 // para o mesmo pagamento sem efeitos duplicados.
-export async function reconcilePayment(payment: MpPayment): Promise<ReconcileResult> {
+export async function reconcilePayment(payment: MpPayment, options: ReconcileOptions = {}): Promise<ReconcileResult> {
   const reference = payment.external_reference ?? '';
   if (!UUID_RE.test(reference)) return { handled: false, reason: 'pagamento sem referência do Artenós' };
 
@@ -39,6 +66,14 @@ export async function reconcilePayment(payment: MpPayment): Promise<ReconcileRes
   if (checkout.integration_version === 2 &&
       payment.metadata?.artenos_attempt_id !== checkout.payment_attempt_id) {
     throw new Error('Tentativa de pagamento diferente da registrada; conciliação manual necessária.');
+  }
+
+  const mismatch = collectorMismatch(checkout, payment, options);
+  if (mismatch) {
+    console.error('[pagamentos] conta recebedora divergente', {
+      checkout: checkout.id, modo: checkout.payment_mode, motivo: mismatch,
+    });
+    return { handled: false, reason: mismatch };
   }
 
   // ---------- aprovado ----------

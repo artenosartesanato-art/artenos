@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin, getUserFromRequest } from '@/lib/supabase-admin';
 import { sameOrigin } from '@/lib/request-guard';
-import { authorizationUrl, oauthConfigured, signOAuthState } from '@/lib/seller-accounts';
+import {
+  authorizationUrl, newOAuthBinding, OAUTH_BINDING_COOKIE, oauthConfigured, signOAuthState,
+} from '@/lib/seller-accounts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,5 +21,14 @@ export async function POST(request: Request) {
   if (profile?.account_type !== 'artisan') {
     return NextResponse.json({ error: 'Só lojas podem conectar uma conta de recebimento.' }, { status: 403 });
   }
-  return NextResponse.json({ url: authorizationUrl(signOAuthState(user.id)) });
+  const binding = newOAuthBinding();
+  const response = NextResponse.json({ url: authorizationUrl(signOAuthState(user.id, binding)) });
+  response.cookies.set(OAUTH_BINDING_COOKIE, binding, {
+    httpOnly: true,
+    sameSite: 'lax', // o retorno do Mercado Pago é uma navegação GET de outro site
+    secure: process.env.NODE_ENV === 'production',
+    path: '/api/mercadopago/oauth',
+    maxAge: 15 * 60,
+  });
+  return response;
 }

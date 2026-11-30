@@ -461,7 +461,8 @@ grant execute on function public.get_admin_platform_fee() to authenticated;
 grant execute on function public.admin_update_platform_fee(numeric) to authenticated;
 grant execute on function public.list_my_sales_financials() to authenticated;
 grant execute on function public.save_pricing_calculation(text, numeric, numeric, numeric, numeric, numeric, numeric, uuid) to authenticated;
-grant execute on function public.checkout_cart() to authenticated;
+-- checkout_cart() criava pedidos pagos sem pagamento: não pode ficar disponível (auditoria 11/2026).
+drop function if exists public.checkout_cart();
 
 commit;
 

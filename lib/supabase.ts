@@ -212,21 +212,6 @@ function friendlyAuthError(error: SupabaseError, action: "signup" | "login") {
     : "Não foi possível concluir o cadastro. Tente novamente em instantes.";
 }
 
-async function ensureDocumentAvailable(document: string) {
-  const { data, error } = await getSupabase().rpc(
-    "is_registration_document_available",
-    {
-      candidate_document: document,
-    },
-  );
-  if (error)
-    throw new Error(
-      "Não foi possível verificar o CPF ou CNPJ agora. Tente novamente em instantes.",
-    );
-  if (!data)
-    throw new Error("Este CPF ou CNPJ já está cadastrado em outra conta.");
-}
-
 async function validateCep(value: string) {
   if (value.length !== 8 || /^(\d)\1+$/.test(value)) return false;
   try {
@@ -280,7 +265,8 @@ export async function registerWithSupabase(values: Record<string, unknown>) {
   // Cliente não informa a data.
   const birth = type === "artisan" ? checkBirthDate(values.birthDate) : null;
   if (birth && !birth.ok) throw new Error(birth.message);
-  await ensureDocumentAvailable(document);
+  // CPF/CNPJ repetido: o banco recusa no signUp (protegido pelo captcha) e friendlyAuthError explica.
+  // Não há mais consulta pública "este documento existe?" (revelava quem tem conta).
   if (!validBrazilianPhone(values.phone))
     throw new Error(
       "Informe um telefone brasileiro válido, com DDD. Celulares devem começar com 9.",

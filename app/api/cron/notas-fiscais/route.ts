@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { cronAuthorized } from '../../../../lib/cron-auth';
 import { getSupabaseAdmin } from '../../../../lib/supabase-admin';
 import { invoiceProviderFromEnv } from '../../../../lib/invoices/providers';
 import { processInvoiceJob, type InvoiceJob } from '../../../../lib/invoices/process';
@@ -12,8 +13,7 @@ export const dynamic = 'force-dynamic';
 // Emissor: INVOICE_PROVIDER = off (padrão) | manual | fake.
 // Authorization: Bearer <CRON_SECRET>.
 async function handle(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) {
+  if (!cronAuthorized(request)) {
     return NextResponse.json({ error: 'Não autorizado.' }, { status: 401 });
   }
   const provider = invoiceProviderFromEnv();

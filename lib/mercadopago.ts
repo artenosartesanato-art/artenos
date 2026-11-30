@@ -13,6 +13,7 @@ export type MpPayment = {
   transaction_amount: number;
   currency_id?: string;
   metadata?: { artenos_attempt_id?: string };
+  collector_id?: number | string | null; // conta do Mercado Pago que recebeu o dinheiro
   payment_method_id?: string; // ex.: pix, visa, master
   payment_type_id?: string; // ex.: bank_transfer (Pix), credit_card
   fee_details?: MpFeeDetail[];

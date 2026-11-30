@@ -25,24 +25,41 @@ export function decryptToken(sealed: string) {
   return Buffer.concat([decipher.update(Buffer.from(data, 'base64')), decipher.final()]).toString('utf8');
 }
 
-// O "state" do OAuth leva a loja e a validade, assinados: o retorno do Mercado Pago
-// chega por redirecionamento do navegador, sem o token de login.
-export function signOAuthState(artisanId: string, ttlMs = 15 * 60 * 1000) {
-  const payload = `${artisanId}.${Date.now() + ttlMs}.${randomBytes(8).toString('hex')}`;
-  const mac = createHmac('sha256', encryptionKey()).update(`oauth:${payload}`).digest('base64url');
+// Chave própria para assinar o state (derivada, separada da chave que cifra os tokens).
+function stateKey() {
+  encryptionKey(); // mesma validação de tamanho
+  return createHash('sha256').update(`oauth-state:${process.env.MP_TOKEN_ENCRYPTION_KEY}`).digest();
+}
+
+const bindingHash = (binding: string) => createHash('sha256').update(binding).digest('base64url');
+
+/** Valor aleatório guardado num cookie HttpOnly do navegador que iniciou a conexão. */
+export function newOAuthBinding() {
+  return randomBytes(24).toString('base64url');
+}
+
+// O "state" do OAuth leva a loja, a validade e o hash do cookie do navegador que pediu a conexão,
+// tudo assinado: o retorno do Mercado Pago chega por redirecionamento do navegador, sem o token de
+// login. Sem o cookie, um link de autorização repassado a outra pessoa não liga a conta dela à loja.
+export function signOAuthState(artisanId: string, binding: string, ttlMs = 15 * 60 * 1000) {
+  const payload = `${artisanId}.${Date.now() + ttlMs}.${randomBytes(8).toString('hex')}.${bindingHash(binding)}`;
+  const mac = createHmac('sha256', stateKey()).update(`oauth:${payload}`).digest('base64url');
   return `${Buffer.from(payload).toString('base64url')}.${mac}`;
 }
 
-export function verifyOAuthState(state: string): string | null {
+export function verifyOAuthState(state: string, binding: string | null | undefined): string | null {
+  if (!binding) return null;
   const [encoded, mac] = state.split('.');
   if (!encoded || !mac) return null;
   const payload = Buffer.from(encoded, 'base64url').toString('utf8');
-  const expected = createHmac('sha256', encryptionKey()).update(`oauth:${payload}`).digest('base64url');
+  const expected = createHmac('sha256', stateKey()).update(`oauth:${payload}`).digest('base64url');
   const a = Buffer.from(expected);
   const b = Buffer.from(mac);
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
-  const [artisanId, expires] = payload.split('.');
+  const [artisanId, expires, , boundTo] = payload.split('.');
   if (!artisanId || !(Number(expires) > Date.now())) return null;
+  const x = Buffer.from(boundTo ?? '');
+  const y = Buffer.from(bindingHash(binding));
+  if (x.length !== y.length || !timingSafeEqual(x, y)) return null;
   return artisanId;
 }
-

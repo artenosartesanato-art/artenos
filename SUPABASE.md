@@ -10,6 +10,8 @@ O projeto entregue não está conectado a nenhum banco. A integração fica isol
 
 Se você já executou uma versão anterior de `schema.sql`, não execute esse arquivo novamente. Execute apenas `supabase/migrations/20261009_add_profile_email.sql` para criar a coluna de e-mail, preencher os cadastros existentes e atualizar o trigger.
 
+**Sempre que rodar um script antigo de novo**, rode em seguida `supabase/migrations/20261130_correcoes_auditoria.sql` (ver `docs/MIGRACOES-2026-10.md`) e confira o resultado de `supabase/validar_migracoes.sql`.
+
 Para corrigir o favorito e ativar o controle de estoque no carrinho, execute `supabase/corrigir_favoritos_estoque_carrinho.sql` depois dos scripts de vitrine, mensagens e pedidos. Ele não cria produtos: valida as quantidades e confirma o saldo de forma atômica no checkout.
 
 Para permitir pesquisas com pequenos erros de digitação, execute `supabase/busca_aproximada.sql` depois de `vitrine_cliente.sql` e do script de categorias. O arquivo ativa `pg_trgm` e atualiza somente a função pública de busca.

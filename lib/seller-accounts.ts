@@ -2,7 +2,10 @@ import 'server-only';
 import { getSupabaseAdmin } from './supabase-admin';
 import { decryptToken, encryptToken } from './token-crypto';
 
-export { signOAuthState, verifyOAuthState } from './token-crypto';
+export { newOAuthBinding, signOAuthState, verifyOAuthState } from './token-crypto';
+
+// Cookie que prende o fluxo OAuth ao navegador que o iniciou.
+export const OAUTH_BINDING_COOKIE = 'artenos_mp_oauth';
 
 // Split de pagamentos: cada loja conecta a própria conta do Mercado Pago (OAuth) e a
 // cobrança é feita em nome dela, com a comissão da Artenós em `application_fee`.

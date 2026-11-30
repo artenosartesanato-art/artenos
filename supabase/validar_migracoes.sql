@@ -278,6 +278,36 @@ checagens as (
     case when to_regprocedure('public.delete_my_product(uuid)') is null or to_regclass('public.product_deletion_log') is null
          then 'FALTA: rode migrations/20261117_excluir_peca.sql' else 'OK' end
   union all
+  -- Correções da auditoria (20261130). Se algum script antigo foi rodado de novo, estas linhas acusam.
+  select '20261130 correcoes_auditoria', 'função', 'cadastro ignora approval_status enviado pelo navegador',
+    case when exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                       where n.nspname = 'public' and p.proname = 'handle_new_user'
+                         and p.prosrc ilike '%raw_user_meta_data->>''approval_status''%')
+         then 'ATENÇÃO: rode migrations/20261130_correcoes_auditoria.sql' else 'OK' end
+  union all
+  select '20261130 correcoes_auditoria', 'função', 'checkout_cart (compra sem pagamento) removida',
+    case when to_regprocedure('public.checkout_cart()') is not null
+         then 'ATENÇÃO: rode migrations/20261130_correcoes_auditoria.sql' else 'OK' end
+  union all
+  select '20261130 correcoes_auditoria', 'política', 'política de teste "cliente cria pedido" removida',
+    case when exists (select 1 from pg_policy where polrelid = 'public.orders'::regclass and polname = 'TESTE - cliente cria pedido')
+         then 'ATENÇÃO: rode migrations/20261130_correcoes_auditoria.sql' else 'OK' end
+  union all
+  select '20261130 correcoes_auditoria', 'permissão', 'consulta de CPF/CNPJ fechada para visitantes',
+    case when to_regprocedure('public.is_registration_document_available(text)') is not null
+          and (has_function_privilege('anon', 'public.is_registration_document_available(text)', 'execute')
+            or has_function_privilege('authenticated', 'public.is_registration_document_available(text)', 'execute'))
+         then 'ATENÇÃO: rode migrations/20261130_correcoes_auditoria.sql' else 'OK' end
+  union all
+  select '20261130 correcoes_auditoria', 'gatilho', 'hora das mensagens, fotos da peça, conta em exclusão',
+    case when not exists (select 1 from pg_trigger where tgname = 'messages_00_server_timestamp')
+           or not exists (select 1 from pg_trigger where tgname = 'products_gallery_guard')
+           or not exists (select 1 from pg_trigger where tgname = 'account_lifecycle_guard')
+           or to_regprocedure('public.order_already_refunded(uuid)') is null
+           or not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                          where n.nspname = 'public' and p.proname = 'mark_checkout_refunded' and p.prosrc ilike '%public.orders%')
+         then 'FALTA: rode migrations/20261130_correcoes_auditoria.sql' else 'OK' end
+  union all
   -- Sobrecargas duplicadas deixam chamadas ambíguas (acontece ao rodar um script antigo depois de um novo).
   select 'ordem dos scripts', 'sobrecarga', p.proname,
     case when count(*) > 1 then 'ATENÇÃO: ' || count(*) || ' versões; rode de novo os scripts a partir do 06' else 'OK' end

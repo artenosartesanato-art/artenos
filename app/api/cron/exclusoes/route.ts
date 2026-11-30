@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { cronAuthorized } from '../../../../lib/cron-auth';
 import { getSupabaseAdmin } from '../../../../lib/supabase-admin';
 import { originalPathsFor } from '../../../../lib/avatar-crop';
 
@@ -9,8 +10,7 @@ export const dynamic = 'force-dynamic';
 // por dia pela Vercel (vercel.json) com Authorization: Bearer <CRON_SECRET>.
 // Idempotente: contas já excluídas não são processadas de novo.
 async function handle(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) {
+  if (!cronAuthorized(request)) {
     return NextResponse.json({ error: 'Não autorizado.' }, { status: 401 });
   }
   const admin = getSupabaseAdmin();

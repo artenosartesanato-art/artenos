@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { connectWithCode, verifyOAuthState } from '@/lib/seller-accounts';
+import { cookies } from 'next/headers';
+import { connectWithCode, OAUTH_BINDING_COOKIE, verifyOAuthState } from '@/lib/seller-accounts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -10,13 +11,19 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const site = (process.env.NEXT_PUBLIC_SITE_URL ?? url.origin).replace(/\/$/, '');
-  const back = (result: string) => NextResponse.redirect(`${site}/vendedor/repasses?mp=${result}`);
+  const back = (result: string) => {
+    const response = NextResponse.redirect(`${site}/vendedor/repasses?mp=${result}`);
+    // Uso único: o cookie que prende o fluxo a este navegador é apagado em qualquer resultado.
+    response.cookies.set(OAUTH_BINDING_COOKIE, '', { path: '/api/mercadopago/oauth', maxAge: 0 });
+    return response;
+  };
+  const binding = (await cookies()).get(OAUTH_BINDING_COOKIE)?.value ?? null;
 
   const code = url.searchParams.get('code');
   const state = url.searchParams.get('state') ?? '';
   let artisanId: string | null = null;
   try {
-    artisanId = verifyOAuthState(state);
+    artisanId = verifyOAuthState(state, binding);
   } catch {
     artisanId = null;
   }

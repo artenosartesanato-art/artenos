@@ -36,7 +36,8 @@ as $$
 $$;
 
 revoke all on function public.is_registration_document_available(text) from public;
-grant execute on function public.is_registration_document_available(text) to anon, authenticated;
+-- Não liberar para anon/authenticated: revelaria quais CPFs/CNPJs têm conta (auditoria 11/2026).
+grant execute on function public.is_registration_document_available(text) to service_role;
 
 -- Substitui a função antiga por uma versão que também grava o e-mail.
 create or replace function public.handle_new_user()
@@ -67,7 +68,7 @@ begin
   values (
     new.id,
     (new.raw_user_meta_data->>'account_type')::public.account_type,
-    (new.raw_user_meta_data->>'approval_status')::public.approval_status,
+    case when new.raw_user_meta_data->>'account_type' = 'client' then 'active'::public.approval_status when new.raw_user_meta_data->>'registration_mode' = 'assisted' then 'assisted_review'::public.approval_status else 'pending_review'::public.approval_status end,
     new.raw_user_meta_data->>'full_name',
     new.email,
     new.raw_user_meta_data->>'document',

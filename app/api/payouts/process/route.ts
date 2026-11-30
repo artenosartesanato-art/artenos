@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { cronAuthorized } from '../../../../lib/cron-auth';
 import { processDuePayouts } from '../../../../lib/payouts';
 
 export const runtime = 'nodejs';
@@ -8,8 +9,7 @@ export const dynamic = 'force-dynamic';
 // rodar de tempos em tempos, principalmente quando PAYOUT_HOLD_DAYS > 0.
 // Proteção: envie  Authorization: Bearer <CRON_SECRET>  (a Vercel Cron faz isso sozinha se CRON_SECRET existir).
 async function handle(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) {
+  if (!cronAuthorized(request)) {
     return NextResponse.json({ error: 'Não autorizado.' }, { status: 401 });
   }
 

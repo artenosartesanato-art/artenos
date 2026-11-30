@@ -18,14 +18,16 @@ test("token adulterado é recusado", () => {
   assert.throws(() => decryptToken([v, iv, tag, tampered.toString("base64")].join(":")));
 });
 
-test("state do OAuth: assinado, ligado à loja e com validade", () => {
-  const state = signOAuthState("loja-1");
-  assert.equal(verifyOAuthState(state), "loja-1");
-  assert.equal(verifyOAuthState(state.slice(0, -2) + "xx"), null);
-  assert.equal(verifyOAuthState(signOAuthState("loja-1", -1000)), null);
+test("state do OAuth: assinado, ligado à loja, ao navegador e com validade", () => {
+  const state = signOAuthState("loja-1", "cookie-a");
+  assert.equal(verifyOAuthState(state, "cookie-a"), "loja-1");
+  assert.equal(verifyOAuthState(state, "cookie-b"), null);
+  assert.equal(verifyOAuthState(state, null), null);
+  assert.equal(verifyOAuthState(state.slice(0, -2) + "xx", "cookie-a"), null);
+  assert.equal(verifyOAuthState(signOAuthState("loja-1", "cookie-a", -1000), "cookie-a"), null);
   const [payload, mac] = state.split(".");
   const other = Buffer.from(Buffer.from(payload, "base64url").toString().replace("loja-1", "loja-2")).toString("base64url");
-  assert.equal(verifyOAuthState(`${other}.${mac}`), null);
+  assert.equal(verifyOAuthState(`${other}.${mac}`, "cookie-a"), null);
 });
 
 test("sem chave configurada, falha com mensagem clara", () => {

@@ -433,7 +433,8 @@ revoke all on function public.checkout_cart() from public, anon;
 
 grant execute on function public.get_cart_shipping_packages(text) to authenticated;
 grant execute on function public.select_cart_shipping_quote(uuid) to authenticated;
-grant execute on function public.checkout_cart() to authenticated;
+-- checkout_cart() criava pedidos pagos sem pagamento: não pode ficar disponível (auditoria 11/2026).
+drop function if exists public.checkout_cart();
 
 commit;
 
