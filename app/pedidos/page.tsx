@@ -31,6 +31,8 @@ import { customOrderStage, STAGE_LABEL } from "@/lib/production-status";
 import { OpenCheckoutNotice } from "@/components/open-checkout-notice";
 import { RequestReturnForm, ReturnCard, useReturnRequests } from "@/components/returns";
 import { OPEN_RETURN_STATUSES, type ReturnRequest } from "@/lib/returns";
+import { isPickupOrder, pickupAwareLabel } from "@/lib/pickup";
+import { OrderPickupInfo } from "@/components/order-pickup-info";
 
 type AccountType = "client" | "artisan";
 type OrderStatus =
@@ -78,6 +80,7 @@ type Order = {
   shipping_city: string | null;
   shipping_state: string | null;
   carrier: string | null;
+  shipping_provider?: string | null;
   tracking_code: string | null;
   tracking_url: string | null;
   estimated_delivery_date: string | null;
@@ -334,11 +337,11 @@ function OrderCard({
           </time>
         </div>
         <strong className={`order-status is-${order.status}`}>
-          {statusLabel[order.status]}
+          {pickupAwareLabel(order.status, isPickupOrder(order), statusLabel[order.status])}
         </strong>
       </div>
       {progress.steps.length > 0 && (
-        <ol className="order-progress" aria-label={`Andamento: ${statusLabel[order.status]}`}>
+        <ol className="order-progress" aria-label={`Andamento: ${pickupAwareLabel(order.status, isPickupOrder(order), statusLabel[order.status])}`}>
           {progress.steps.map((step, index) => (
             <li key={step.label} className={index < progress.current ? "is-done" : index === progress.current ? "is-current" : ""}
               aria-current={index === progress.current ? "step" : undefined}>
@@ -394,7 +397,7 @@ function OrderCard({
                   >
                     <span />
                     <div>
-                      <strong>{statusLabel[event.status]}</strong>
+                      <strong>{pickupAwareLabel(event.status, isPickupOrder(order), statusLabel[event.status])}</strong>
                       <p>{event.description}</p>
                       <time dateTime={event.created_at}>
                         {formatDate(event.created_at, true)}
@@ -423,7 +426,7 @@ function OrderCard({
                   <dt>Frete</dt>
                   <dd>{money.format(Number(order.shipping_amount || 0))}</dd>
                 </div>
-                <div>
+                {!isPickupOrder(order) && <div>
                   <dt>Rastreamento</dt>
                   <dd>
                     {order.tracking_code || "Ainda não informado"}
@@ -437,7 +440,7 @@ function OrderCard({
                       </a>
                     )}
                   </dd>
-                </div>
+                </div>}
                 <div>
                   <dt>Nota fiscal</dt>
                   <dd>
@@ -481,6 +484,7 @@ function OrderCard({
               <strong>{money.format(Number(order.total_amount || 0))}</strong>
             </div>
           </section>
+          {isPickupOrder(order) && <OrderPickupInfo orderId={order.id} status={order.status} />}
           {order.status === "delivered" && <OrderReviewPanel rows={reviews} onSaved={onReviewSaved} />}
           {returnsAvailable && (returns.length > 0 || order.status !== "refunded") && (
             <section className="order-returns" aria-label="Devolução ou cancelamento">

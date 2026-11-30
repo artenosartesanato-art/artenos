@@ -549,3 +549,12 @@
 }
 .sales-returns h2 { margin: 0; font-size: var(--an-fs-md); }
 .sales-returns > p { margin: 0; color: var(--an-text-muted); font-size: var(--an-fs-sm); line-height: 1.5; }
+.sales-pickup-note {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #eef2e6;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.sales-required { color: var(--an-erro, #a23b2a); font-style: normal; font-size: 11px; font-weight: 700; }

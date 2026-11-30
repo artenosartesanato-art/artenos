@@ -888,3 +888,4 @@
 .order-returns > .return-form {
   justify-self: stretch;
 }
+.order-pickup > div { display: grid; gap: 4px; }

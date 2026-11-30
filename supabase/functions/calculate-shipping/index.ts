@@ -117,6 +117,24 @@ Deno.serve(async (request) => {
     const offerTestShipping = Boolean(userData.user.email) &&
       testEmails.includes(String(userData.user.email).toLowerCase());
 
+    // Lojas que oferecem retirada (store_pickup_settings, migração 20261119).
+    const pickupByArtisan = new Map<string, { place: string }>();
+    {
+      const ids = [...grouped.keys()];
+      const { data: pickups } = await admin.from("store_pickup_settings")
+        .select("artisan_id,enabled").in("artisan_id", ids).eq("enabled", true);
+      if (pickups?.length) {
+        const { data: places } = await admin.from("profiles").select("id,city,state")
+          .in("id", pickups.map((row) => row.artisan_id));
+        for (const row of pickups) {
+          const place = places?.find((profile) => profile.id === row.artisan_id);
+          pickupByArtisan.set(row.artisan_id, {
+            place: place?.city ? `${place.city}${place.state ? `/${place.state}` : ""}` : "",
+          });
+        }
+      }
+    }
+
     const results = [];
     for (const [artisanId, items] of grouped) {
       const reference = items[0];
@@ -130,93 +148,31 @@ Deno.serve(async (request) => {
           !item.package_count ||
           item.production_time_days == null,
       );
-      if (incomplete) {
-        results.push({
-          artisanId,
-          storeName: reference.store_name,
-          error: `A loja precisa completar os dados de envio de ${incomplete.product_name}.`,
-          options: [],
-        });
-        continue;
-      }
-
-      const volumes = items.flatMap((item) => {
-        const count = Math.max(1, Number(item.package_count));
-        return Array.from({ length: item.quantity * count }, () => ({
-          width: Number(item.width_cm),
-          height: Number(item.height_cm),
-          length: Number(item.length_cm),
-          weight: Math.max(0.001, Number((Number(item.weight_grams) / 1000 / count).toFixed(3))),
-          insurance: Number((Number(item.unit_price) / count).toFixed(2)),
-        }));
-      });
-
-      const providerResponse = await fetch(`${apiBase}/api/v2/me/shipment/calculate`, {
-        method: "POST",
-        headers: {
-          Accept: "application/json",
-          Authorization: `Bearer ${melhorEnvioToken}`,
-          "Content-Type": "application/json",
-          "User-Agent": userAgent,
-        },
-        body: JSON.stringify({
-          from: { postal_code: digits(reference.origin_cep) },
-          to: { postal_code: destinationCep },
-          volumes,
-          options: { receipt: false, own_hand: false },
-        }),
-        signal: AbortSignal.timeout(20000),
-      });
-      const providerJson = (await providerResponse.json().catch(() => ({}))) as MelhorEnvioService[] | { message?: string };
-      const providerFailed = !providerResponse.ok || !Array.isArray(providerJson);
-      const providerBody: MelhorEnvioService[] | { message?: string } =
-        providerFailed && offerTestShipping ? [] : providerJson;
-      if ((providerFailed && !offerTestShipping) || !Array.isArray(providerBody)) {
-        const message = Array.isArray(providerBody) ? "" : providerBody.message;
-        results.push({
-          artisanId,
-          storeName: reference.store_name,
-          error: message || "A transportadora não conseguiu calcular o frete desta loja.",
-          options: [],
-        });
-        continue;
-      }
-
       const productionDays = Math.max(...items.map((item) => Number(item.production_time_days ?? 0)));
-      const validServices = providerBody.flatMap((service) => {
-        const price = Number(service.custom_price ?? service.price);
-        const serviceId = Number(service.id);
-        const min = Number(
-          service.custom_delivery_range?.min ?? service.delivery_range?.min ??
-            service.custom_delivery_time ?? service.delivery_time,
-        );
-        const max = Number(
-          service.custom_delivery_range?.max ?? service.delivery_range?.max ??
-            service.custom_delivery_time ?? service.delivery_time,
-        );
-        if (service.error || !Number.isFinite(price) || price < 0 || !Number.isInteger(serviceId) || !Number.isFinite(min) || !Number.isFinite(max)) return [];
-        const carrierMin = Math.max(0, Math.trunc(min));
-        const carrierMax = Math.max(carrierMin, Math.trunc(max));
-        return [{
+      // Opções que não dependem da transportadora: retirada na loja (se a loja ativou)
+      // e o frete de teste (só para SHIPPING_TEST_EMAILS).
+      const extraServices: Record<string, unknown>[] = [];
+      const pickup = pickupByArtisan.get(artisanId);
+      if (pickup) {
+        extraServices.push({
           client_id: userData.user.id,
           artisan_id: artisanId,
-          provider: "melhor_envio",
+          provider: "retirada",
           destination_cep: destinationCep,
           cart_signature: reference.cart_signature,
-          service_id: serviceId,
-          service_name: String(service.name ?? "Serviço de entrega").slice(0, 120),
-          company_name: String(service.company?.name ?? "Transportadora").slice(0, 120),
-          price: Number(price.toFixed(2)),
-          carrier_delivery_min_days: carrierMin,
-          carrier_delivery_max_days: carrierMax,
+          service_id: 0,
+          service_name: pickup.place ? `Retirar em ${pickup.place}` : "Retirar com a loja",
+          company_name: "Retirada na loja",
+          price: 0,
+          carrier_delivery_min_days: 0,
+          carrier_delivery_max_days: 0,
           production_time_days: productionDays,
-          total_delivery_min_days: carrierMin + productionDays,
-          total_delivery_max_days: carrierMax + productionDays,
-        }];
-      });
-
+          total_delivery_min_days: productionDays,
+          total_delivery_max_days: productionDays,
+        });
+      }
       if (offerTestShipping) {
-        validServices.push({
+        extraServices.push({
           client_id: userData.user.id,
           artisan_id: artisanId,
           provider: "teste",
@@ -233,6 +189,84 @@ Deno.serve(async (request) => {
           total_delivery_max_days: 3 + productionDays,
         });
       }
+
+      // Envio pela transportadora: precisa dos dados de envio completos de cada peça.
+      let providerServices: Record<string, unknown>[] = [];
+      let providerError = "";
+      if (incomplete) {
+        providerError = `A loja precisa completar os dados de envio de ${incomplete.product_name}.`;
+      } else {
+        const volumes = items.flatMap((item) => {
+          const count = Math.max(1, Number(item.package_count));
+          return Array.from({ length: item.quantity * count }, () => ({
+            width: Number(item.width_cm),
+            height: Number(item.height_cm),
+            length: Number(item.length_cm),
+            weight: Math.max(0.001, Number((Number(item.weight_grams) / 1000 / count).toFixed(3))),
+            insurance: Number((Number(item.unit_price) / count).toFixed(2)),
+          }));
+        });
+
+        const providerResponse = await fetch(`${apiBase}/api/v2/me/shipment/calculate`, {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+            Authorization: `Bearer ${melhorEnvioToken}`,
+            "Content-Type": "application/json",
+            "User-Agent": userAgent,
+          },
+          body: JSON.stringify({
+            from: { postal_code: digits(reference.origin_cep) },
+            to: { postal_code: destinationCep },
+            volumes,
+            options: { receipt: false, own_hand: false },
+          }),
+          signal: AbortSignal.timeout(20000),
+        });
+        const providerJson = (await providerResponse.json().catch(() => ({}))) as MelhorEnvioService[] | { message?: string };
+        if (!providerResponse.ok || !Array.isArray(providerJson)) {
+          providerError = (Array.isArray(providerJson) ? "" : providerJson.message) ||
+            "A transportadora não conseguiu calcular o frete desta loja.";
+        } else {
+          providerServices = providerJson.flatMap((service) => {
+            const price = Number(service.custom_price ?? service.price);
+            const serviceId = Number(service.id);
+            const min = Number(
+              service.custom_delivery_range?.min ?? service.delivery_range?.min ??
+                service.custom_delivery_time ?? service.delivery_time,
+            );
+            const max = Number(
+              service.custom_delivery_range?.max ?? service.delivery_range?.max ??
+                service.custom_delivery_time ?? service.delivery_time,
+            );
+            if (service.error || !Number.isFinite(price) || price < 0 || !Number.isInteger(serviceId) || !Number.isFinite(min) || !Number.isFinite(max)) return [];
+            const carrierMin = Math.max(0, Math.trunc(min));
+            const carrierMax = Math.max(carrierMin, Math.trunc(max));
+            return [{
+              client_id: userData.user.id,
+              artisan_id: artisanId,
+              provider: "melhor_envio",
+              destination_cep: destinationCep,
+              cart_signature: reference.cart_signature,
+              service_id: serviceId,
+              service_name: String(service.name ?? "Serviço de entrega").slice(0, 120),
+              company_name: String(service.company?.name ?? "Transportadora").slice(0, 120),
+              price: Number(price.toFixed(2)),
+              carrier_delivery_min_days: carrierMin,
+              carrier_delivery_max_days: carrierMax,
+              production_time_days: productionDays,
+              total_delivery_min_days: carrierMin + productionDays,
+              total_delivery_max_days: carrierMax + productionDays,
+            }];
+          });
+        }
+      }
+
+      if (providerError && extraServices.length === 0) {
+        results.push({ artisanId, storeName: reference.store_name, error: providerError, options: [] });
+        continue;
+      }
+      const validServices = [...providerServices, ...extraServices];
 
       if (validServices.length === 0) {
         results.push({
@@ -252,7 +286,7 @@ Deno.serve(async (request) => {
       const { data: savedQuotes, error: saveError } = await admin
         .from("shipping_quotes")
         .insert(validServices)
-        .select("id,service_id,service_name,company_name,price,carrier_delivery_min_days,carrier_delivery_max_days,production_time_days,total_delivery_min_days,total_delivery_max_days,expires_at")
+        .select("id,provider,service_id,service_name,company_name,price,carrier_delivery_min_days,carrier_delivery_max_days,production_time_days,total_delivery_min_days,total_delivery_max_days,expires_at")
         .order("price", { ascending: true });
       if (saveError) throw new Error("Não foi possível salvar as opções de frete.");
 
@@ -262,6 +296,7 @@ Deno.serve(async (request) => {
         originCep: digits(reference.origin_cep),
         options: (savedQuotes ?? []).map((quote) => ({
           id: quote.id,
+          provider: quote.provider,
           serviceId: quote.service_id,
           serviceName: quote.service_name,
           companyName: quote.company_name,

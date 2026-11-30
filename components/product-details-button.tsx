@@ -1,5 +1,6 @@
 "use client";
 
+import { isPickupOption } from "@/lib/pickup";
 import {
   ArrowRight,
   Boxes,
@@ -320,7 +321,7 @@ export function ProductDetailsButton({ product, children, cartDisabled = false }
                       <li key={option.id}>
                         <span>{option.companyName} · {option.serviceName}</span>
                         <span>{option.totalMinDays === option.totalMaxDays ? option.totalMaxDays : `${option.totalMinDays}–${option.totalMaxDays}`} dias úteis</span>
-                        <b>{money.format(option.price)}</b>
+                        <b>{isPickupOption(option) ? "Grátis" : money.format(option.price)}</b>
                       </li>
                     ))}
                   </ul>

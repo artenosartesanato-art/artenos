@@ -96,3 +96,16 @@ Contas antigas continuam entrando com a senha atual; a regra vale ao criar ou tr
 - O site funciona antes da migração (carrinho com uma loja paga normalmente; as telas novas avisam que falta a migração).
 - Teste local: `psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/split_devolucoes.sql`.
 - Configuração do Mercado Pago e variáveis: [`docs/SPLIT-PAGAMENTOS.md`](SPLIT-PAGAMENTOS.md).
+
+## Novembro/2026 — retirada na loja e rastreio obrigatório
+
+| Arquivo | O que faz |
+|---|---|
+| `supabase/migrations/20261119_retirada_rastreio.sql` | Opção "Retirada no local" por loja (Minha loja), endereço visível só para quem comprou, e código de rastreio obrigatório ao marcar um envio como "A caminho" |
+
+- Rode **depois** de `20261118_split_devolucoes.sql`. Pode ser repetida.
+- Publique de novo a função `calculate-shipping` (ela passa a oferecer "Retirada na loja — Grátis" para as lojas que ativarem).
+- Retirada: o status "A caminho" aparece como **Pronto para retirada** e "Entregue" como **Retirado**; não pede rastreio.
+- Envio: o banco recusa marcar "A caminho"/"Saiu para entrega" sem código de rastreio (4+ caracteres). A checagem é no fim
+  da transação, então funciona com a função `update_order_fulfillment` atual.
+- Teste local: `psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/retirada_rastreio.sql`.

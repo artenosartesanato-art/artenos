@@ -36,6 +36,8 @@ export function cartItemLimit(item: Pick<CartItem, "stock" | "max_quantity">) {
 
 export type ShippingOption = {
   id: string;
+  /** "melhor_envio", "retirada" (retirar com a loja) ou "teste". */
+  provider?: string;
   serviceId: number;
   serviceName: string;
   companyName: string;

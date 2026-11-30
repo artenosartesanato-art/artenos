@@ -23,6 +23,7 @@ import { getSupabase } from "@/lib/supabase";
 import { withOrderItemDetails, type OrderItemDetails } from "@/lib/order-items";
 import { customOrderStage, nextProductionStep, STAGE_LABEL } from "@/lib/production-status";
 import { ReturnCard, useReturnRequests } from "@/components/returns";
+import { isPickupOrder, pickupAwareLabel, trackingCodeError } from "@/lib/pickup";
 import { OPEN_RETURN_STATUSES } from "@/lib/returns";
 import "./seller-sales.css";
 
@@ -76,6 +77,7 @@ type Order = {
   shipping_city: string | null;
   shipping_state: string | null;
   carrier: string | null;
+  shipping_provider?: string | null;
   tracking_code: string | null;
   tracking_url: string | null;
   estimated_delivery_date: string | null;
@@ -277,6 +279,12 @@ export default function SellerSalesPage() {
   async function updateOrder(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selected || !newStatus || submitting) return;
+    // Envio: código de rastreio obrigatório (o banco também confere). Retirada: não precisa.
+    const trackingProblem = trackingCodeError(newStatus, trackingCode, isPickupOrder(selected));
+    if (trackingProblem) {
+      toast.error(trackingProblem);
+      return;
+    }
     setSubmitting(true);
     try {
       const { error: updateError } = await getSupabase().rpc(
@@ -486,9 +494,11 @@ export default function SellerSalesPage() {
                 }
                 required
               >
-                {(nextStatus[selected.status] || []).map((status) => (
+                {(nextStatus[selected.status] || [])
+                  .filter((status) => !(isPickupOrder(selected) && status === "out_for_delivery"))
+                  .map((status) => (
                   <option value={status} key={status}>
-                    {statusLabel[status]}
+                    {pickupAwareLabel(status, isPickupOrder(selected), statusLabel[status])}
                   </option>
                 ))}
               </select>
@@ -505,33 +515,47 @@ export default function SellerSalesPage() {
                 placeholder="Explique o andamento do pedido."
               />
             </label>
-            <div className="sales-form-row">
-              <label>
-                Transportadora
-                <input
-                  value={carrier}
-                  onChange={(event) => setCarrier(event.target.value)}
-                  maxLength={100}
-                />
-              </label>
-              <label>
-                Código de rastreamento
-                <input
-                  value={trackingCode}
-                  onChange={(event) => setTrackingCode(event.target.value)}
-                  maxLength={120}
-                />
-              </label>
-            </div>
-            <label>
-              Link de rastreamento
-              <input
-                type="url"
-                value={trackingUrl}
-                onChange={(event) => setTrackingUrl(event.target.value)}
-                placeholder="https://..."
-              />
-            </label>
+            {isPickupOrder(selected) ? (
+              <p className="sales-pickup-note">
+                <b>Retirada na loja.</b> Marque &quot;Pronto para retirada&quot; quando a peça estiver separada: o cliente
+                é avisado e vê o seu endereço de retirada. Depois que ele buscar, marque &quot;Retirado&quot;. Não precisa de
+                código de rastreio.
+              </p>
+            ) : (
+              <>
+                <div className="sales-form-row">
+                  <label>
+                    Transportadora
+                    <input
+                      value={carrier}
+                      onChange={(event) => setCarrier(event.target.value)}
+                      maxLength={100}
+                    />
+                  </label>
+                  <label>
+                    Código de rastreamento
+                    {["shipped", "out_for_delivery"].includes(newStatus) && <em className="sales-required"> obrigatório</em>}
+                    <input
+                      value={trackingCode}
+                      onChange={(event) => setTrackingCode(event.target.value)}
+                      maxLength={120}
+                      required={["shipped", "out_for_delivery"].includes(newStatus)}
+                      minLength={["shipped", "out_for_delivery"].includes(newStatus) ? 4 : undefined}
+                      placeholder="Ex.: BR123456789BR"
+                    />
+                  </label>
+                </div>
+                <label>
+                  Link de rastreamento
+                  <input
+                    type="url"
+                    value={trackingUrl}
+                    onChange={(event) => setTrackingUrl(event.target.value)}
+                    placeholder="https://..."
+                  />
+                </label>
+              </>
+            )}
             <div className="sales-form-row">
               <label>
                 Previsão de entrega
@@ -599,7 +623,7 @@ function SaleCard({
           </time>
         </div>
         <strong className={`is-${order.status}`}>
-          {statusLabel[order.status]}
+          {pickupAwareLabel(order.status, isPickupOrder(order), statusLabel[order.status])}
         </strong>
       </div>
       <div className="sale-card-main">
@@ -648,7 +672,7 @@ function SaleCard({
                   >
                     <span />
                     <div>
-                      <strong>{statusLabel[event.status]}</strong>
+                      <strong>{pickupAwareLabel(event.status, isPickupOrder(order), statusLabel[event.status])}</strong>
                       {event.description && <p>{event.description}</p>}
                       <time dateTime={event.created_at}>
                         {formatDate(event.created_at, true)}

@@ -1,5 +1,6 @@
 "use client";
 
+import { PickupSettings } from "@/components/pickup-settings";
 import { useEffect, useMemo, useState } from "react";
 import {
   Archive,
@@ -656,6 +657,7 @@ export default function StorePanelPage() {
                 />
               </label>
             </div>
+            <PickupSettings />
           </section>
 
           <button className="store-save-button" type="submit" disabled={saving}>

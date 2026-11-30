@@ -815,3 +815,69 @@
     height: 104px;
   }
 }
+
+/* Retirada no local (components/pickup-settings.tsx) */
+.pickup-settings {
+  display: grid;
+  gap: 12px;
+  padding: 16px 0 4px;
+  border-bottom: 1px solid var(--artenos-pessego);
+}
+.pickup-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  cursor: pointer;
+}
+.pickup-toggle > span { display: flex; flex-direction: column; gap: 4px; color: var(--artenos-marrom); }
+.pickup-toggle strong { font-size: 12px; }
+.pickup-toggle small { color: var(--an-argila-texto); font-size: 11px; line-height: 1.5; }
+.pickup-toggle input {
+  flex: none;
+  width: 39px;
+  height: 21px;
+  appearance: none;
+  position: relative;
+  border-radius: 999px;
+  background: var(--artenos-pessego);
+  cursor: pointer;
+  transition: 0.2s;
+}
+.pickup-toggle input::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px #0003;
+  transition: 0.2s;
+}
+.pickup-toggle input:checked { background: var(--artenos-musgo); }
+.pickup-toggle input:checked::after { transform: translateX(18px); }
+.pickup-field { display: grid; gap: 6px; font-size: 12px; color: var(--artenos-marrom); }
+.pickup-field em { color: var(--an-argila-texto); font-style: normal; font-weight: 400; }
+.pickup-field input, .pickup-field textarea {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid #cab8a8;
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+}
+.pickup-save {
+  justify-self: start;
+  min-height: 38px;
+  padding: 8px 18px;
+  border: 1px solid var(--artenos-musgo);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--artenos-musgo);
+  font-weight: 700;
+  cursor: pointer;
+}
+.pickup-save:disabled { opacity: 0.6; cursor: wait; }

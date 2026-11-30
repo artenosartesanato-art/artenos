@@ -31,6 +31,7 @@ import { OptimizedImage } from "@/components/optimized-image";
 import { GuestCartView } from "@/components/guest-cart-view";
 import { CartItemNotes } from "@/components/cart-item-notes";
 import { requestShippingQuotes } from "@/lib/shipping-quote";
+import { isPickupOption, pickupReadyText } from "@/lib/pickup";
 import { OpenCheckoutNotice } from "@/components/open-checkout-notice";
 
 const formatCep = (cep: string) => cep.replace(/(\d{5})(\d{3})/, "$1-$2");
@@ -414,10 +415,12 @@ export default function CarrinhoPage() {
                                 onChange={() => void selectShipping(group.shipping!, option.id)} />
                               <span>
                                 <b>{option.companyName} · {option.serviceName}</b>
-                                <small><Clock3 size={12} /> {days(option.totalMinDays, option.totalMaxDays)}
-                                  {option.productionDays > 0 ? `, incluindo ${option.productionDays} de produção` : ""}</small>
+                                <small><Clock3 size={12} /> {isPickupOption(option)
+                                  ? pickupReadyText(option.productionDays)
+                                  : days(option.totalMinDays, option.totalMaxDays)}
+                                  {!isPickupOption(option) && option.productionDays > 0 ? `, incluindo ${option.productionDays} de produção` : ""}</small>
                               </span>
-                              <em>{selectingQuote === option.id ? <LoaderCircle size={14} className="spin" /> : brl(toCents(option.price))}</em>
+                              <em>{selectingQuote === option.id ? <LoaderCircle size={14} className="spin" /> : (isPickupOption(option) ? "Grátis" : brl(toCents(option.price)))}</em>
                             </label>
                           ))}
                         </div>

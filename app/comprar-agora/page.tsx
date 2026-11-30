@@ -12,6 +12,7 @@ import { useMarketplace } from "@/components/marketplace-state";
 import { OptimizedImage } from "@/components/optimized-image";
 import { brl, toCents, type ShippingGroup } from "@/lib/cart-groups";
 import { requestShippingQuotes } from "@/lib/shipping-quote";
+import { isPickupOption, pickupReadyText } from "@/lib/pickup";
 import { findBlockedTerm, moderationError } from "@/lib/moderation";
 import { NOTES_MAX_LENGTH } from "@/lib/rich-text";
 import { accessHref } from "@/lib/navigation";
@@ -243,10 +244,12 @@ export default function BuyNowPage() {
                           <input type="radio" name="frete" checked={quoteId === option.id} onChange={() => setQuoteId(option.id)} />
                           <span>
                             <b>{option.companyName} · {option.serviceName}</b>
-                            <small><Clock3 size={12} /> {days(option.totalMinDays, option.totalMaxDays)}
-                              {option.productionDays > 0 ? `, incluindo ${option.productionDays} de produção` : ""}</small>
+                            <small><Clock3 size={12} /> {isPickupOption(option)
+                                  ? pickupReadyText(option.productionDays)
+                                  : days(option.totalMinDays, option.totalMaxDays)}
+                              {!isPickupOption(option) && option.productionDays > 0 ? `, incluindo ${option.productionDays} de produção` : ""}</small>
                           </span>
-                          <em>{brl(toCents(option.price))}</em>
+                          <em>{(isPickupOption(option) ? "Grátis" : brl(toCents(option.price)))}</em>
                         </label>
                       ))}
                     </div>
