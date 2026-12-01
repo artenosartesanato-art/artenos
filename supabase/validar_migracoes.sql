@@ -70,7 +70,7 @@ funcoes(script, assinatura) as (values
   ('06 comprar_agora', 'public.get_buy_now()'),
   ('06 comprar_agora', 'public.get_cart_shipping_packages(text,text)'),
   ('06 comprar_agora', 'public.create_checkout_from_item(uuid)'),
-  ('06 comprar_agora', 'public.create_checkout_from_cart()'),
+  ('06 comprar_agora', 'public.create_checkout_from_cart(uuid)'), -- 20261118 trocou a versão sem parâmetro por (p_artisan_id)
   ('06 comprar_agora', 'public.finalize_checkout(uuid,text,text,numeric,numeric,integer)'),
   ('07 avaliacoes', 'public.submit_product_review(uuid,integer,text)'),
   ('07 avaliacoes', 'public.submit_store_review(uuid,integer,text)'),
