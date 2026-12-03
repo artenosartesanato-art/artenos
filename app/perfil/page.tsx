@@ -746,7 +746,7 @@ export function ProfileContent({ sellerMode = false }: { sellerMode?: boolean })
                     <dl>
                       <Detail label="Nome da loja" value={profile.store_name} />
                       <Detail label="Especialidade" value={profile.specialty} />
-                      <Detail label="História da loja" value={profile.story} />
+                      <Detail label="História da loja" value={profile.story?.trim() || "Ainda não escrita. Conte no painel da loja, em Minha loja."} />
                     </dl>
                   </section>
                 )}

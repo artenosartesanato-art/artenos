@@ -517,3 +517,59 @@
 .cart-split-note {
   margin: 0;
 }
+
+/* Visitante: CEP para estimar o frete antes de entrar */
+.cart-guest-cep {
+  flex-wrap: wrap;
+}
+.cart-guest-cep > label {
+  flex: 1 1 220px;
+  color: var(--an-text);
+  font-size: var(--an-fs-sm);
+}
+.cart-guest-cep-field {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+.cart-guest-cep-field .an-input {
+  width: 128px;
+  min-height: 36px;
+  padding-block: 6px;
+}
+.cart-guest-cep-error {
+  flex-basis: 100%;
+  color: var(--an-erro);
+  font-size: var(--an-fs-xs, .8rem);
+  font-weight: 650;
+}
+.cart-estimate-tag {
+  margin-left: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--an-alerta-fundo);
+  color: var(--an-alerta);
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+}
+.cart-shipping-estimate {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cart-shipping-estimate li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 14px;
+  border: 1px solid var(--an-line);
+  border-radius: var(--an-r-md);
+}
+@media (max-width: 540px) {
+  .cart-guest-cep-field { width: 100%; margin-left: 0; }
+  .cart-guest-cep-field .an-input { flex: 1; width: auto; }
+}

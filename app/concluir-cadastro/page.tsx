@@ -12,7 +12,6 @@ import { clearGoogleIntent, destinationFor, loadSignupStatus, readGoogleIntent, 
 import { fieldForServerMessage, validateCompletion, type FieldErrors } from "@/lib/registration-validation";
 import { safeReturnPath } from "@/lib/navigation";
 import { OTHER_SPECIALTY, SPECIALTY_MAX, resolveSpecialty } from "@/lib/store-specialties";
-import { StoryChecklist } from "@/components/story-checklist";
 import { checkBirthDate } from "@/lib/birth-date";
 import "../storefront.css";
 
@@ -28,7 +27,6 @@ function CompleteSignup() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [pending, setPending] = useState<"standard" | "assisted" | null>(null);
   const [specialtyChoice, setSpecialtyChoice] = useState("");
-  const [storyDraft, setStoryDraft] = useState("");
   const returnTo = safeReturnPath(params.get("voltar"));
   const clear = (name: string) => setErrors((current) => {
     if (!current[name] && !current._form) return current;
@@ -124,7 +122,8 @@ function CompleteSignup() {
         p_state: String(values.state ?? "").toUpperCase(),
         p_store_name: type === "artisan" ? String(values.storeName ?? "") : null,
         p_specialty: type === "artisan" ? resolveSpecialty(String(values.specialty ?? ""), String(values.specialtyOther ?? "")) : null,
-        p_story: type === "artisan" ? String(values.story ?? "") : null,
+        // A história da loja é escrita depois, em Minha loja (não faz parte do cadastro).
+        p_story: null,
         p_terms_accepted: values.terms === "accepted",
       });
       if (error) {
@@ -256,19 +255,6 @@ function CompleteSignup() {
               </Field>
               <p className="form-section-title">Endereço</p>
               <AddressFields errors={errors} onClear={clear} />
-              {type === "artisan" && (
-                <Field name="story" label="Conte a história da sua loja" error={errors.story} wide
-                  hint="Como você começou, o que inspira suas peças e o que torna seu trabalho especial (40 a 1.200 caracteres).">
-                  {(props) => (
-                    <>
-                      <textarea {...props} name="story" maxLength={1200} rows={5}
-                        placeholder="Ex.: comecei a bordar com minha avó, uso linhas de algodão e cada peça leva uma semana…"
-                        onInput={(event) => { setStoryDraft(event.currentTarget.value); clear("story"); }} />
-                      <StoryChecklist value={storyDraft} />
-                    </>
-                  )}
-                </Field>
-              )}
             </div>
             <div className="consent-wrap">
               <label className="consent" htmlFor="campo-terms">

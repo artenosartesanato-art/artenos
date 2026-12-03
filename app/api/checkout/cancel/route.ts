@@ -11,17 +11,17 @@ export async function POST(request: Request) {
   if (!sameOrigin(request)) return NextResponse.json({ error: "Origem não permitida." }, { status: 403 });
   try {
     const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ error: "Faça login." }, { status: 401 });
+    if (!user) return NextResponse.json({ error: "Sua sessão terminou. Entre de novo na sua conta para cancelar a compra." }, { status: 401 });
     const { checkoutId } = await request.json();
     if (typeof checkoutId !== "string" || !/^[0-9a-f-]{36}$/i.test(checkoutId))
       return NextResponse.json({ error: "Compra inválida." }, { status: 400 });
     const admin = getSupabaseAdmin();
     const { data: checkout } = await admin.from("checkouts").select("*").eq("id", checkoutId).single();
     if (!checkout || checkout.client_id !== user.id)
-      return NextResponse.json({ error: "Compra não encontrada." }, { status: 404 });
+      return NextResponse.json({ error: "Esta compra não foi encontrada na sua conta. Confira se entrou com o mesmo e-mail usado no carrinho." }, { status: 404 });
     if (checkout.status === "cancelled") return NextResponse.json({ cancelled: true });
     if (!["pending", "awaiting_payment"].includes(checkout.status))
-      return NextResponse.json({ error: "Compra já paga. Cancelamento exige atendimento." }, { status: 409 });
+      return NextResponse.json({ error: "Esta compra já foi paga, então não dá para cancelar por aqui. Peça o cancelamento em Pedidos." }, { status: 409 });
 
     let missingInAccount = false;
     if (checkout.payment_started_at) {
@@ -41,11 +41,11 @@ export async function POST(request: Request) {
         missingInAccount = true;
       }
       if (!payment && !missingInAccount) {
-        return NextResponse.json({ error: "O resultado da cobrança ainda é incerto. Atualize o status ou tente novamente o mesmo pagamento; não liberaremos o estoque antes da confirmação." }, { status: 409 });
+        return NextResponse.json({ error: "O Mercado Pago ainda não confirmou se a cobrança foi feita. Toque em Atualizar status em instantes; só cancelamos depois dessa confirmação." }, { status: 409 });
       }
       if (payment && payment.status === "approved") {
         await reconcilePayment(payment);
-        return NextResponse.json({ error: "Pagamento já aprovado. Acesse seus pedidos." }, { status: 409 });
+        return NextResponse.json({ error: "O pagamento acabou de ser aprovado, então a compra não foi cancelada. Acompanhe em Pedidos." }, { status: 409 });
       }
       if (payment) {
         const cancelled = payment.status === "cancelled" || payment.status === "rejected"
@@ -53,7 +53,7 @@ export async function POST(request: Request) {
           : await cancelPayment(payment.id, token);
         await reconcilePayment(cancelled);
         if (!["cancelled", "rejected"].includes(cancelled.status))
-          return NextResponse.json({ error: "Cancelamento ainda não confirmado." }, { status: 409 });
+          return NextResponse.json({ error: "O Mercado Pago ainda não confirmou o cancelamento. Toque em Atualizar status em instantes." }, { status: 409 });
       }
     }
     // RPC revalida sob lock: não cancela se outra aba acabou de iniciar pagamento.
@@ -64,6 +64,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ cancelled: true });
   } catch (error) {
     console.error("[cancelar] falha ao cancelar compra:", error);
-    return NextResponse.json({ error: "Não foi possível confirmar o cancelamento. Atualize o status antes de tentar novamente." }, { status: 409 });
+    return NextResponse.json({ error: "Não conseguimos confirmar o cancelamento com o Mercado Pago agora. Toque em Atualizar status e tente de novo." }, { status: 409 });
   }
 }

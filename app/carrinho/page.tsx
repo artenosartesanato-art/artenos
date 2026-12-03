@@ -21,7 +21,7 @@ import {
   Truck,
 } from "@/components/icons";
 import { getSupabase } from "@/lib/supabase";
-import { getCartErrorMessage } from "@/lib/cart";
+import { getCartErrorMessage, getCheckoutErrorMessage } from "@/lib/cart";
 import { playUiSound } from "@/lib/ui-sound";
 import { notifyCartChanged, useMarketplace } from "@/components/marketplace-state";
 import { brl, cartItemLimit, groupCartByStore, toCents, type CartItem, type ShippingGroup } from "@/lib/cart-groups";
@@ -197,8 +197,8 @@ export default function CarrinhoPage() {
       const { error: schemaError } = await supabase.from("checkouts").select("integration_version,shipping_snapshot").limit(1);
       if (schemaError) {
         setCheckoutError(schemaError.code === "42703"
-          ? "O pagamento está temporariamente indisponível. Nenhuma cobrança foi feita."
-          : "Não foi possível verificar o pagamento agora. Tente novamente.");
+          ? "O pagamento está em manutenção e nada foi cobrado. Tente de novo mais tarde."
+          : "Não conseguimos conferir o pagamento agora (falha de conexão). Atualize a página e tente de novo.");
         return;
       }
       let { data, error } = await supabase.rpc("create_checkout_from_cart", { p_artisan_id: artisanId });
@@ -207,16 +207,14 @@ export default function CarrinhoPage() {
         ({ data, error } = await supabase.rpc("create_checkout_from_cart"));
       }
       if (error) {
-        setCheckoutError(/compra antiga em aberto|pagamento em andamento/i.test(error.message)
-          ? "Há uma compra anterior em aberto. Conclua ou cancele essa compra no aviso abaixo antes de finalizar outra."
-          : getCartErrorMessage(error));
+        setCheckoutError(getCheckoutErrorMessage(error));
         setOpenCheckoutKey((key) => key + 1);
         await refresh();
         await calculateShipping();
         return;
       }
       if (!data) {
-        setCheckoutError("Não foi possível abrir o pagamento. Tente novamente.");
+        setCheckoutError("Não conseguimos abrir o pagamento agora e nada foi cobrado. Atualize a página e tente de novo.");
         return;
       }
       router.push(`/pagamento/${data}`);

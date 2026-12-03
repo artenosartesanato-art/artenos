@@ -1,6 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { authStorage, markActivity } from "@/lib/session";
-import { meaningfulTextError } from "@/lib/text-quality";
 import { emailTakenMessage } from "@/lib/account-deletion";
 import { siteConfig } from "@/lib/site-config";
 import { passwordPolicyError } from "@/lib/password-policy";
@@ -274,8 +273,6 @@ export async function registerWithSupabase(values: Record<string, unknown>) {
   if (!(await validateCep(cep))) throw new Error("Informe um CEP válido.");
   if (type === "artisan" && (!text(values.storeName) || !text(values.specialty)))
     throw new Error("Informe o nome da loja e a especialidade.");
-  const storyError = type === "artisan" ? meaningfulTextError(text(values.story), "A história da loja") : null;
-  if (storyError) throw new Error(storyError);
   const metadata = {
     account_type: type,
     registration_mode: values.assisted ? "assisted" : "standard",
@@ -290,7 +287,6 @@ export async function registerWithSupabase(values: Record<string, unknown>) {
     state: text(values.state).toUpperCase(),
     store_name: type === "artisan" ? text(values.storeName) : null,
     specialty: type === "artisan" ? text(values.specialty) : null,
-    story: type === "artisan" ? text(values.story) : null,
     terms_accepted_at: new Date().toISOString(),
   };
   try {

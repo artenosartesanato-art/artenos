@@ -29,6 +29,22 @@ da loja e o Mercado Pago devolve a comissão proporcional.
 repasse fica "A pagar" em *Administração → Repasses*. Pague por Pix na chave da loja
 e clique em **Marcar como pago** informando o ID da transação.
 
+**Quando o Mercado Pago recusa a comissão** ("You cannot use application_fee with this
+payment"). Acontece quando a conta conectada pela loja não pode receber a comissão da
+Artenós: por exemplo, a loja conectou a **própria conta da Artenós** (o dinheiro e a
+comissão iriam para a mesma conta) ou uma conta sem vínculo com a aplicação. Nada é
+cobrado. A partir de dezembro/2026 o site trata sozinho:
+
+- a conta da Artenós não pode mais ser conectada como loja (aviso `?mp=conta-artenos`);
+- na primeira recusa, a conta da loja fica marcada e as compras dela passam para a conta
+  central (repasse por Pix). O cliente vê "nada foi cobrado" e o formulário reabre com a
+  chave da Artenós, sem refazer o pedido;
+- em *Meus repasses* a loja vê o aviso e o botão **Desconectar para conectar de novo**.
+  Ao conectar de novo com a conta da loja, o split volta.
+
+`MP_CENTRAL_USER_ID` (opcional) identifica a conta da Artenós; sem ela, o número vem do
+final do `MP_ACCESS_TOKEN`.
+
 ## Configuração (uma vez)
 
 1. **Mercado Pago → Suas integrações → sua aplicação** (a mesma das chaves atuais):

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowRight, Clock3, LoaderCircle, LockKeyhole, MapPin, PackageOpen, RefreshCw, ShieldCheck, Sparkles, Store, Truck } from "@/components/icons";
 import { getSupabase } from "@/lib/supabase";
-import { getCartErrorMessage } from "@/lib/cart";
+import { getCartErrorMessage, getCheckoutErrorMessage } from "@/lib/cart";
 import { toast } from "sonner";
 import { BUY_NOW_KEY, parsePendingBuyNow } from "@/lib/buy-now-intent";
 import { useMarketplace } from "@/components/marketplace-state";
@@ -63,7 +63,7 @@ export default function BuyNowPage() {
     }
     const { data, error } = await getSupabase().rpc("get_buy_now");
     if (error) {
-      setLoadError("Não foi possível carregar a peça escolhida.");
+      setLoadError("Não conseguimos carregar a peça escolhida (falha de conexão). Atualize a página em instantes.");
     } else {
       const row = (Array.isArray(data) ? data[0] : data) as BuyNow | undefined;
       setItem(row ?? null);
@@ -103,7 +103,7 @@ export default function BuyNowPage() {
 
   async function pay() {
     if (finishingRef.current || !item) return;
-    if (!quoteId) return setCheckoutError("Escolha uma opção de entrega.");
+    if (!quoteId) return setCheckoutError("Escolha uma opção de entrega acima para ver o total e pagar.");
     finishingRef.current = true;
     setFinishing(true);
     setCheckoutError("");
@@ -116,14 +116,11 @@ export default function BuyNowPage() {
       }
       const { data, error } = await supabase.rpc("create_checkout_from_item", { p_quote_id: quoteId });
       if (error) {
-        throw new Error(/pagamento em andamento/i.test(error.message)
-          ? "Você tem um pagamento em andamento. Conclua ou cancele essa compra no aviso abaixo antes de abrir outra."
-          : /frete válido/i.test(error.message) ? "O frete expirou. Escolha a entrega de novo."
-            : getCartErrorMessage(error));
+        throw new Error(getCheckoutErrorMessage(error));
       }
       router.push(`/pagamento/${data}`);
     } catch (error) {
-      setCheckoutError(error instanceof Error ? error.message : "Não foi possível abrir o pagamento.");
+      setCheckoutError(error instanceof Error ? error.message : "Não conseguimos abrir o pagamento agora e nada foi cobrado. Tente de novo.");
       setOpenCheckoutKey((key) => key + 1);
       if (/frete/i.test(String(error))) void calculate();
     } finally {

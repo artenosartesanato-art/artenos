@@ -7,6 +7,7 @@ import { initMercadoPago, Payment } from '@mercadopago/sdk-react';
 // Ajuste o caminho se o seu arquivo não estiver em lib/supabase.ts
 import { getSupabase } from '../../../lib/supabase';
 import { notifyCartChanged } from '@/components/marketplace-state';
+import { pendingMessage, rejectionMessage } from '@/lib/payment-messages';
 import '../../storefront.css';
 import '../payment.css';
 
@@ -35,15 +36,6 @@ type Item = {
 
 const brl = (value: number | string) => Number(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
-const REJECTIONS: Record<string, string> = {
-  cc_rejected_insufficient_amount: 'Saldo ou limite insuficiente no cartão.',
-  cc_rejected_bad_filled_card_number: 'Confira o número do cartão.',
-  cc_rejected_bad_filled_date: 'Confira a data de validade.',
-  cc_rejected_bad_filled_security_code: 'Confira o código de segurança.',
-  cc_rejected_call_for_authorize: 'Seu banco pede autorização: ligue para ele ou use outro cartão.',
-  cc_rejected_card_disabled: 'Cartão desativado. Use outro cartão.',
-  cc_rejected_high_risk: 'Pagamento recusado por segurança. Tente outro cartão ou o Pix.',
-};
 
 function methodLabel(method: string | null) {
   if (method === 'bank_transfer' || method === 'pix') return 'Pix';
@@ -58,7 +50,18 @@ export default function PagamentoPage() {
   const [checkout, setCheckout] = useState<Checkout | null>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [email, setEmail] = useState('');
-  const [message, setMessage] = useState('Carregando...');
+  // Aviso no topo: 'info' (andamento) ou 'error' (algo deu errado e o que fazer).
+  const [notice, setNotice] = useState<{ text: string; tone: 'info' | 'error' } | null>({ text: 'Carregando sua compra…', tone: 'info' });
+  const noticeRef = useRef<HTMLParagraphElement | null>(null);
+  const setMessage = useCallback((text: string, tone: 'info' | 'error' = 'error') => {
+    setNotice(text ? { text, tone } : null);
+  }, []);
+  // Erro aparece no topo: leva a pessoa até ele (no celular, o botão Pagar fica bem abaixo).
+  useEffect(() => {
+    if (notice?.tone !== 'error' || !noticeRef.current) return;
+    noticeRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    noticeRef.current.focus({ preventScroll: true });
+  }, [notice]);
   const [copied, setCopied] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   // Chave pública de quem recebe (a loja, no split; a Artenós, no modelo central).
@@ -71,7 +74,7 @@ export default function PagamentoPage() {
   const load = useCallback(async () => {
     const { data: sessionData } = await supabase.auth.getSession();
     if (!sessionData.session) {
-      setMessage('Você precisa estar logado. Faça login e volte para esta página.');
+      setMessage('Sua sessão terminou, por isso não conseguimos mostrar a compra. Entre de novo na sua conta e volte para esta página.');
       return null;
     }
     setEmail(sessionData.session.user.email ?? '');
@@ -85,16 +88,16 @@ export default function PagamentoPage() {
     if (error) {
       console.error('Erro ao consultar compra:', error);
       setMessage(error.code === '42703'
-        ? 'O pagamento ainda precisa da atualização do banco. Nenhuma cobrança foi iniciada nesta tela.'
-        : 'Não foi possível consultar sua compra. Tente novamente em instantes.');
+        ? 'O pagamento está em manutenção e nenhuma cobrança foi feita. Tente de novo mais tarde.'
+        : 'Não conseguimos carregar sua compra agora (falha de conexão). Atualize a página em instantes.');
       return null;
     }
     if (!data) {
-      setMessage('Compra não encontrada nesta conta. Confira o acesso ou volte ao carrinho.');
+      setMessage('Esta compra não foi encontrada na sua conta. Confira se entrou com o mesmo e-mail usado no carrinho.');
       return null;
     }
     if (data.integration_version !== 2 && data.status !== 'approved') {
-      setMessage('Esta compra foi criada antes da atualização do pagamento. Volte ao carrinho; a compra anterior precisa ser conciliada ou cancelada antes de refazer o pedido.');
+      setMessage('Esta compra é de uma versão antiga do site e não pode ser paga. Cancele e faça a compra de novo pelo carrinho.');
       return null;
     }
 
@@ -113,9 +116,17 @@ export default function PagamentoPage() {
     setCheckout(data as Checkout);
     if (data.status === 'approved') notifyCartChanged();
     setItems((itemRows ?? []) as Item[]);
-    setMessage('');
+    // Mostra o motivo da última recusa (o cartão recusado volta a compra para "pendente").
+    if (data.status === 'pending' && data.mp_status === 'rejected' && data.mp_status_detail &&
+        !['invalid_request', 'pix_key_not_enabled'].includes(data.mp_status_detail)) {
+      setMessage('A última tentativa não foi aprovada. ' + rejectionMessage(data.mp_status_detail));
+    } else if (data.status === 'awaiting_payment' && pendingMessage(data.mp_status_detail)) {
+      setMessage(pendingMessage(data.mp_status_detail), 'info');
+    } else {
+      setMessage('');
+    }
     return data as Checkout;
-  }, [supabase, checkoutId]);
+  }, [supabase, checkoutId, setMessage]);
 
   // ---------- pergunta ao servidor como está o pagamento ----------
   const sync = useCallback(async () => {
@@ -129,14 +140,15 @@ export default function PagamentoPage() {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` },
         body: JSON.stringify({ checkoutId }),
       });
-      if (!response.ok) throw new Error('Não foi possível atualizar o pagamento. Tente novamente.');
+      const result = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) throw new Error(result.error ?? 'Não conseguimos falar com o Mercado Pago para conferir o pagamento. Tente de novo em instantes.');
       await load();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Não foi possível consultar o pagamento.');
+      setMessage(error instanceof Error ? error.message : 'Não conseguimos conferir o pagamento agora. Tente de novo em instantes.');
     } finally {
       syncing.current = false;
     }
-  }, [supabase, checkoutId, load]);
+  }, [supabase, checkoutId, load, setMessage]);
 
   // Antes de mostrar o formulário: o servidor decide split × central e devolve a chave certa.
   useEffect(() => {
@@ -153,7 +165,7 @@ export default function PagamentoPage() {
       const result = (await response.json().catch(() => ({}))) as { publicKey?: string; error?: string };
       if (!active) return;
       if (!response.ok || !result.publicKey) {
-        setPrepareError(result.error ?? 'Não foi possível carregar o formulário de pagamento.');
+        setPrepareError(result.error ?? 'Não conseguimos abrir o formulário de pagamento agora. Atualize a página em instantes.');
         return;
       }
       if (initializedKey.current !== result.publicKey) {
@@ -202,7 +214,10 @@ export default function PagamentoPage() {
   const onSubmit = useCallback(
     async ({ formData }: { formData: unknown }) => {
       const { data } = await supabase.auth.getSession();
-      if (!data.session) throw new Error('Sessão expirada. Faça login novamente.');
+      if (!data.session) {
+        setMessage('Sua sessão terminou e nada foi cobrado. Entre de novo na sua conta e volte para esta página.');
+        throw new Error('Sessão expirada');
+      }
 
       const response = await fetch('/api/checkout/pay', {
         method: 'POST',
@@ -210,24 +225,34 @@ export default function PagamentoPage() {
         body: JSON.stringify({
           checkoutId,
           formData,
+          publicKey,
           deviceId: (window as unknown as { MP_DEVICE_SESSION_ID?: string }).MP_DEVICE_SESSION_ID,
         }),
       });
-      const result = (await response.json()) as { error?: string; status?: string; statusDetail?: string | null };
+      const result = (await response.json().catch(() => ({}))) as {
+        error?: string; code?: string; status?: string; statusDetail?: string | null;
+      };
 
       if (!response.ok) {
-        setMessage(result.error ?? 'Não foi possível processar o pagamento.');
-        throw new Error(result.error ?? 'Falha no pagamento');
+        const text = result.error ?? 'Não conseguimos enviar o pagamento ao Mercado Pago. Toque em Atualizar status antes de tentar de novo.';
+        if (result.code === 'route_changed') {
+          // Quem recebe mudou (ex.: a loja passou a receber pela Artenós): o formulário
+          // precisa abrir de novo com a chave certa.
+          await load();
+          setPublicKey(null);
+        }
+        setMessage(text);
+        throw new Error(text);
       }
 
       await load();
       if (result.status === 'rejected') {
-        setMessage('Pagamento recusado. ' + (REJECTIONS[result.statusDetail ?? ''] ?? 'Tente outro cartão ou use o Pix.'));
-      } else {
-        setMessage('');
+        setMessage('Pagamento não aprovado. ' + rejectionMessage(result.statusDetail));
+      } else if (pendingMessage(result.statusDetail)) {
+        setMessage(pendingMessage(result.statusDetail), 'info');
       }
     },
-    [supabase, checkoutId, load]
+    [supabase, checkoutId, load, publicKey, setMessage]
   );
 
   async function copyPix() {
@@ -237,7 +262,7 @@ export default function PagamentoPage() {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      setMessage('Não foi possível copiar automaticamente. Selecione e copie o código abaixo.');
+      setMessage('Seu navegador não deixou copiar automaticamente. Toque no código abaixo, selecione tudo e copie.', 'info');
     }
   }
 
@@ -246,17 +271,17 @@ export default function PagamentoPage() {
     setCancelling(true);
     try {
       const { data } = await supabase.auth.getSession();
-      if (!data.session) throw new Error('Faça login novamente.');
+      if (!data.session) throw new Error('Sua sessão terminou. Entre de novo na sua conta para cancelar a compra.');
       const response = await fetch('/api/checkout/cancel', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` },
         body: JSON.stringify({ checkoutId }),
       });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error ?? 'Não foi possível cancelar.');
+      const result = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) throw new Error(result.error ?? 'Não conseguimos cancelar agora. Toque em Atualizar status e tente de novo.');
       await load();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Não foi possível cancelar.');
+      setMessage(error instanceof Error ? error.message : 'Não conseguimos cancelar agora. Toque em Atualizar status e tente de novo.');
     } finally {
       setCancelling(false);
     }
@@ -305,7 +330,16 @@ export default function PagamentoPage() {
       <ol className="payment-steps" aria-label="Etapas da compra">
         <li>Carrinho</li><li aria-current={checkout?.status === 'approved' ? undefined : 'step'}>Pagamento</li><li aria-current={checkout?.status === 'approved' ? 'step' : undefined}>Confirmação</li>
       </ol>
-      {message && <p className="payment-notice" role="status">{message}</p>}
+      {notice && (
+        <p
+          ref={noticeRef}
+          className={`payment-notice${notice.tone === 'error' ? ' payment-notice--error' : ''}`}
+          role={notice.tone === 'error' ? 'alert' : 'status'}
+          tabIndex={-1}
+        >
+          {notice.text}
+        </p>
+      )}
 
       {checkout?.status === 'approved' && (
         <section className="payment-card">
@@ -325,8 +359,8 @@ export default function PagamentoPage() {
           </p>
           <button type="button" onClick={() => window.print()}>
             Imprimir / salvar em PDF
-          </button>{' '}
-          <Link href="/mensagens">Ir para as mensagens do pedido</Link>
+          </button>
+          <Link className="payment-receipt-link" href="/mensagens">Ir para as mensagens do pedido</Link>
         </section>
       )}
 
@@ -377,8 +411,8 @@ export default function PagamentoPage() {
             initialization={initialization}
             customization={customization}
             onSubmit={onSubmit}
-            onError={() => setMessage('Não foi possível carregar o formulário de pagamento. Atualize a página ou tente novamente em instantes.')}
-          /> : prepareError ? <p role="alert">{prepareError}</p> : <p role="status">Preparando o pagamento…</p>}
+            onError={() => setMessage('O formulário do Mercado Pago não carregou (conexão instável ou bloqueador de anúncios). Atualize a página e tente de novo.')}
+          /> : prepareError ? <p className="payment-notice payment-notice--error" role="alert">{prepareError}</p> : <p role="status">Preparando o pagamento…</p>}
         </section>
       )}
       {checkout && ['pending', 'awaiting_payment'].includes(checkout.status) && (

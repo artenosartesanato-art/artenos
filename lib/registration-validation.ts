@@ -2,7 +2,6 @@
 // registerWithSupabase aplica antes do envio. Serve para mostrar o erro ao
 // lado do campo; a validação do servidor continua valendo.
 import { validBrazilianPhone, validCnpj, validCpf, validEmail } from "@/lib/supabase";
-import { meaningfulTextError } from "@/lib/text-quality";
 import { findBlockedTerm } from "@/lib/moderation";
 import { passwordPolicyError } from "@/lib/password-policy";
 import { OTHER_SPECIALTY, resolveSpecialty, specialtyError } from "@/lib/store-specialties";
@@ -70,9 +69,6 @@ function validateProfileFields(values: Record<string, unknown>, type: "client" |
   if (!text(values.city)) errors.city = "Informe a cidade.";
   if (!/^[A-Za-z]{2}$/.test(text(values.state))) errors.state = "Use a sigla do estado, como SP.";
   if (type === "artisan") {
-    const storyError = meaningfulTextError(text(values.story), "A história da loja");
-    if (storyError) errors.story = storyError;
-    else if (findBlockedTerm(text(values.story))) errors.story = "A história contém termos que não são permitidos na Artenós.";
     if (findBlockedTerm(text(values.storeName))) errors.storeName = "O nome da loja contém termos que não são permitidos na Artenós.";
   }
   if (values.terms !== "accepted") errors.terms = "Para criar a conta, aceite os Termos de Uso e a Política de Privacidade.";

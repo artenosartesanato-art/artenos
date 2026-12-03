@@ -1518,14 +1518,18 @@
   flex: none;
   min-height: 38px;
   padding: 0 14px;
-  border: 0;
+  border: 1px solid color-mix(in srgb, var(--artenos-argila) 35%, var(--artenos-pessego));
   border-radius: 8px;
-  background: var(--artenos-marrom);
-  color: #fff;
+  background: var(--artenos-pessego);
+  color: var(--artenos-marrom);
   font-size: 11px;
   font-weight: 800;
   white-space: nowrap;
   cursor: pointer;
+  transition: background-color var(--an-dur-fast) ease;
+}
+.catalog-modal .catalog-pricing-cta button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--artenos-pessego) 82%, var(--artenos-argila));
 }
 .catalog-modal .catalog-pricing-cta.is-applied button {
   border: 1px solid var(--artenos-musgo);

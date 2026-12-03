@@ -17,7 +17,7 @@ export async function POST(request: Request) {
   // Só aceita chamadas da própria página (proteção contra CSRF).
   if (!sameOrigin(request)) return NextResponse.json({ error: 'Origem não permitida.' }, { status: 403 });
   const user = await getUserFromRequest(request);
-  if (!user) return NextResponse.json({ error: 'Faça login.' }, { status: 401 });
+  if (!user) return NextResponse.json({ error: 'Sua sessão terminou. Entre de novo na sua conta para ver o pagamento.' }, { status: 401 });
 
   let checkoutId = '';
   try {
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
   const admin = getSupabaseAdmin();
   const { data: checkout } = await admin.from('checkouts').select('*').eq('id', checkoutId).maybeSingle();
   if (!checkout || checkout.client_id !== user.id) {
-    return NextResponse.json({ error: 'Compra não encontrada.' }, { status: 404 });
+    return NextResponse.json({ error: 'Esta compra não foi encontrada na sua conta. Confira se entrou com o mesmo e-mail usado no carrinho.' }, { status: 404 });
   }
   if (checkout.status === 'approved' || checkout.status === 'refunded') {
     return NextResponse.json({ checkoutStatus: checkout.status });
@@ -49,6 +49,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ checkoutStatus: result.checkoutStatus ?? checkout.status });
   } catch (error) {
     console.error('[pagamentos] erro ao sincronizar:', error);
-    return NextResponse.json({ error: 'Não foi possível consultar o pagamento agora.' }, { status: 502 });
+    return NextResponse.json({ error: 'Não conseguimos falar com o Mercado Pago para conferir o pagamento. Tente Atualizar status de novo em instantes.' }, { status: 502 });
   }
 }

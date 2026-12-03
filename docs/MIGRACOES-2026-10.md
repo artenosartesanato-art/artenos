@@ -120,3 +120,13 @@ Contas antigas continuam entrando com a senha atual; a regra vale ao criar ou tr
 - Rode **por último**, depois de `20261119_retirada_rastreio.sql`. Pode ser repetida. Se algum script antigo for rodado de novo, rode esta em seguida (o `validar_migracoes.sql` acusa).
 - Se o Supabase usar domínio próprio (não `*.supabase.co`), ajuste `product_image_url_ok` antes de rodar.
 - Teste local: `psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/correcoes_auditoria.sql`.
+
+## Dezembro/2026 — história da loja fora do cadastro
+
+| Arquivo | O que faz |
+|---|---|
+| `supabase/migrations/20261203_historia_fora_do_cadastro.sql` | A história da loja deixa de ser exigida no cadastro com Google (`complete_oauth_signup`) e no pedido de loja de quem já é cliente (`request_seller_profile`). A loja escreve depois, em Minha loja; quando escrita, a regra de texto real continua. Não altera dados. |
+
+- Rode **depois** de `20261130_correcoes_auditoria.sql`. Pode ser repetida.
+- Publique a função de frete de novo (frete para visitante): `supabase functions deploy calculate-shipping --no-verify-jwt`.
+- Teste local: `psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/historia_fora_do_cadastro.sql`.

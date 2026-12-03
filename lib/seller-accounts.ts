@@ -1,6 +1,7 @@
 import 'server-only';
 import { getSupabaseAdmin } from './supabase-admin';
 import { decryptToken, encryptToken } from './token-crypto';
+import { SPLIT_BLOCKED_PREFIX } from './payment-messages';
 
 export { newOAuthBinding, signOAuthState, verifyOAuthState } from './token-crypto';
 
@@ -18,7 +19,49 @@ export const OAUTH_BINDING_COOKIE = 'artenos_mp_oauth';
 
 const API = 'https://api.mercadopago.com';
 
-export type SellerAccount = { artisanId: string; mpUserId: string; publicKey: string; accessToken: string };
+export type SellerAccount = {
+  artisanId: string; mpUserId: string; publicKey: string; accessToken: string;
+  // true quando o Mercado Pago já recusou a comissão (application_fee) nesta conta.
+  splitBlocked: boolean;
+};
+
+// Conta central da Artenós no Mercado Pago. Vem de MP_CENTRAL_USER_ID ou, sem ela, do
+// próprio MP_ACCESS_TOKEN (o número no fim do token é o user_id da conta).
+export function platformMpUserId() {
+  const explicit = process.env.MP_CENTRAL_USER_ID?.trim();
+  if (explicit) return explicit;
+  const match = /-(\d{5,})$/.exec(process.env.MP_ACCESS_TOKEN?.trim() ?? '');
+  return match ? match[1] : null;
+}
+
+export function isPlatformAccount(mpUserId: string | number | null | undefined) {
+  const platform = platformMpUserId();
+  return Boolean(platform && mpUserId !== null && mpUserId !== undefined && String(mpUserId) === platform);
+}
+
+// O Mercado Pago só separa a comissão (application_fee) quando quem recebe é OUTRA conta,
+// autorizada pela aplicação da Artenós. Se a loja conectar a própria conta da Artenós, ou se o
+// Mercado Pago recusar a comissão, a loja passa a receber pelo modelo central (repasse por Pix).
+export const SPLIT_BLOCKED_TEXT = `${SPLIT_BLOCKED_PREFIX} nesta conta, então as vendas voltaram a cair ` +
+  'na conta da Artenós e o repasse é feito por Pix. Desconecte e conecte de novo usando a conta do Mercado Pago da loja.';
+
+export class PlatformAccountError extends Error {
+  constructor() {
+    super('Esta é a conta do Mercado Pago da própria Artenós.');
+    this.name = 'PlatformAccountError';
+  }
+}
+
+export async function markSplitBlocked(artisanId: string) {
+  const { error } = await getSupabaseAdmin().from('seller_payment_accounts')
+    .update({ last_error: SPLIT_BLOCKED_TEXT, updated_at: new Date().toISOString() })
+    .eq('artisan_id', artisanId);
+  if (error) console.error('[mercadopago] não foi possível marcar a conta sem split:', error.message);
+}
+
+export function splitUsable(account: SellerAccount | null): account is SellerAccount {
+  return Boolean(account && !account.splitBlocked && !isPlatformAccount(account.mpUserId));
+}
 
 type TokenResponse = {
   access_token: string;
@@ -78,7 +121,9 @@ async function oauthToken(body: Record<string, string>) {
   return json as TokenResponse;
 }
 
-async function saveTokens(artisanId: string, token: TokenResponse) {
+// keepError: na renovação automática, mantém o aviso de "comissão recusada" (só some quando a
+// loja conecta de novo, de propósito, com outra conta).
+async function saveTokens(artisanId: string, token: TokenResponse, keepError: string | null = null) {
   const { error } = await getSupabaseAdmin().from('seller_payment_accounts').upsert({
     artisan_id: artisanId,
     mp_user_id: String(token.user_id),
@@ -88,7 +133,7 @@ async function saveTokens(artisanId: string, token: TokenResponse) {
     expires_at: token.expires_in ? new Date(Date.now() + token.expires_in * 1000).toISOString() : null,
     live_mode: token.live_mode ?? null,
     status: 'active',
-    last_error: null,
+    last_error: keepError,
     connected_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   });
@@ -102,13 +147,18 @@ async function saveTokens(artisanId: string, token: TokenResponse) {
 
 export async function connectWithCode(artisanId: string, code: string) {
   const token = await oauthToken({ grant_type: 'authorization_code', code, redirect_uri: oauthRedirectUri() });
+  // A conta da Artenós não pode receber a própria comissão: o Mercado Pago recusaria todas as vendas.
+  if (isPlatformAccount(token.user_id)) throw new PlatformAccountError();
   await saveTokens(artisanId, token);
 }
 
 type AccountRow = {
   artisan_id: string; mp_user_id: string; public_key: string; access_token_enc: string;
-  refresh_token_enc: string | null; expires_at: string | null; status: string;
+  refresh_token_enc: string | null; expires_at: string | null; status: string; last_error?: string | null;
 };
+
+const splitBlockOf = (row: AccountRow) =>
+  (row.last_error ?? '').startsWith(SPLIT_BLOCKED_PREFIX) ? row.last_error ?? null : null;
 
 function toAccount(row: AccountRow | null): SellerAccount | null {
   if (!row || row.status !== 'active' || !row.access_token_enc) return null;
@@ -117,6 +167,7 @@ function toAccount(row: AccountRow | null): SellerAccount | null {
     mpUserId: row.mp_user_id,
     publicKey: row.public_key,
     accessToken: decryptToken(row.access_token_enc),
+    splitBlocked: splitBlockOf(row) !== null,
   };
 }
 
@@ -157,13 +208,13 @@ export async function refreshExpiringAccounts(limit = 50) {
     try {
       if (!row.refresh_token_enc) throw new Error('Sem refresh token: a loja precisa conectar de novo.');
       const token = await oauthToken({ grant_type: 'refresh_token', refresh_token: decryptToken(row.refresh_token_enc) });
-      await saveTokens(row.artisan_id, token);
+      await saveTokens(row.artisan_id, token, splitBlockOf(row));
       refreshed++;
     } catch (refreshError) {
       failed++;
       const expired = row.expires_at ? new Date(row.expires_at).getTime() < Date.now() : false;
       await admin.from('seller_payment_accounts').update({
-        last_error: String(refreshError instanceof Error ? refreshError.message : refreshError).slice(0, 300),
+        last_error: splitBlockOf(row) ?? String(refreshError instanceof Error ? refreshError.message : refreshError).slice(0, 300),
         status: expired ? 'error' : 'active',
         updated_at: new Date().toISOString(),
       }).eq('artisan_id', row.artisan_id);
