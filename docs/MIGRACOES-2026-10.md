@@ -130,3 +130,27 @@ Contas antigas continuam entrando com a senha atual; a regra vale ao criar ou tr
 - Rode **depois** de `20261130_correcoes_auditoria.sql`. Pode ser repetida.
 - Publique a função de frete de novo (frete para visitante): `supabase functions deploy calculate-shipping --no-verify-jwt`.
 - Teste local: `psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/historia_fora_do_cadastro.sql`.
+
+## Dezembro/2026 — preço mínimo da peça (cobre as taxas)
+
+| Arquivo | O que faz |
+|---|---|
+| `supabase/migrations/20261204_preco_minimo_taxas.sql` | Nenhuma peça ou variação pode custar menos que as taxas da venda (tarifa da Artenós em % + valor por item + Mercado Pago na forma mais cara). Vale ao criar, ao mudar o preço e ao reativar. Peças já à venda abaixo do mínimo são **pausadas** (não apagadas). O mínimo acompanha a tela Tarifa. |
+
+- Rode **depois** de `20261203_historia_fora_do_cadastro.sql`. Pode ser repetida.
+- Prévia (antes de rodar, só leitura): quais peças serão pausadas.
+
+```sql
+with taxa as (
+  select ceil((item_fee_amount + 0.01)
+              / (1 - (platform_fee_percent + greatest(payment_fee_pix_percent, payment_fee_card_percent)) / 100) * 100) / 100 as minimo
+  from public.platform_pricing_settings where id = 1)
+select p.name as peca, coalesce(pr.store_name, pr.full_name) as loja,
+       least(p.price, (select min(v.price) from public.product_variants v where v.product_id = p.id)) as menor_preco,
+       taxa.minimo
+from public.products p join public.profiles pr on pr.id = p.artisan_id, taxa
+where p.active
+  and least(p.price, coalesce((select min(v.price) from public.product_variants v where v.product_id = p.id), p.price)) < taxa.minimo
+order by menor_preco;
+```
+- Teste local: `psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/preco_minimo_taxas.sql`.

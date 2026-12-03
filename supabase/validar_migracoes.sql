@@ -317,6 +317,11 @@ checagens as (
                          and position('v_story <>' in p.prosrc) = 0)
          then 'FALTA: rode migrations/20261203_historia_fora_do_cadastro.sql' else 'OK' end
   union all
+  select '20261204 preco_minimo_taxas', 'trigger', 'peça e variação não ficam abaixo do valor das taxas',
+    case when (select count(*) from pg_trigger t where t.tgname = 'product_minimum_price_guard' and not t.tgisinternal
+                 and t.tgrelid in ('public.products'::regclass, 'public.product_variants'::regclass)) < 2
+         then 'FALTA: rode migrations/20261204_preco_minimo_taxas.sql' else 'OK' end
+  union all
   -- Sobrecargas duplicadas deixam chamadas ambíguas (acontece ao rodar um script antigo depois de um novo).
   select 'ordem dos scripts', 'sobrecarga', p.proname,
     case when count(*) > 1 then 'ATENÇÃO: ' || count(*) || ' versões; rode de novo os scripts a partir do 06' else 'OK' end

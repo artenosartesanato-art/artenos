@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { feeBreakdown, suggestedPrice } from "../../lib/pricing.ts";
+import { feeBreakdown, minimumPrice, suggestedPrice } from "../../lib/pricing.ts";
 
 test("preço sugerido cobre as duas taxas (mesma conta do banco)", () => {
   // Custo 60 + lucro 24 = 84; Artenós 8% + cartão 4,98%.
@@ -51,4 +51,21 @@ test("tarifa por item: sai do repasse como a %, e o preço sugerido já a cobre"
   assert.equal(itemFeeFrom({ data: [{ amount: "4.00" }], error: null }), 4);
   assert.equal(itemFeeFrom({ data: { amount: 0 }, error: null }), 0);
   assert.equal(itemFeeFrom({ data: null, error: { code: "PGRST202" } }), null);
+});
+
+test("preço mínimo: abaixo dele as taxas passam do valor da venda", () => {
+  const fees = { pix: 0.99, card: 4.98 };
+  // Caso real: chaveiro a R$ 4,50 com 8% + R$ 4,00 por item + 4,98% no cartão.
+  assert.equal(feeBreakdown(4.5, 8, 4.98, 4).net, -0.08);
+  const min = minimumPrice(8, fees, 4);
+  assert.equal(min, 4.61);
+  // No mínimo sobra R$ 0,01 na forma mais cara; um centavo abaixo, não.
+  const net = (price: number) => Math.round((price - Math.round(price * 8) / 100 - 4 - Math.round(price * 4.98) / 100) * 100) / 100;
+  assert.ok(net(4.61) >= 0.01);
+  assert.ok(net(4.6) < 0.01);
+  // Acompanha a tela Tarifa (mesmos valores da trava do banco).
+  assert.equal(minimumPrice(8, fees, 10), 11.5);
+  assert.equal(minimumPrice(8, fees, 0), 0.01);
+  assert.equal(minimumPrice(10, null, 4), 4.46);
+  assert.equal(minimumPrice(null, fees, 4), null);
 });

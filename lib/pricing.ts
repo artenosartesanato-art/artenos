@@ -95,3 +95,25 @@ export function computePricing(inputs: PricingInputs, feePercent: number | null,
     suggestedPrice: price,
   };
 }
+
+/**
+ * Menor preço em que a loja não sai no prejuízo: depois da tarifa da Artenós
+ * (% + valor fixo por item) e da taxa do Mercado Pago da forma de pagamento mais
+ * cara, ainda sobra pelo menos R$ 0,01. Abaixo disso as taxas passam do valor
+ * da venda. Mesma conta da trava do banco (product_minimum_price).
+ * feePercent null = tarifa ainda não carregada (sem mínimo calculado).
+ */
+export function minimumPrice(feePercent: number | null, paymentFees: PaymentFees | null, itemFee = 0) {
+  if (feePercent === null || !(feePercent >= 0)) return null;
+  const paymentPercent = paymentFees ? Math.max(paymentFees.pix, paymentFees.card, 0) : 0;
+  const total = feePercent + paymentPercent;
+  if (total >= 100) return null;
+  const fixed = roundMoney(Math.max(0, itemFee));
+  const covers = (price: number) =>
+    roundMoney(price - roundMoney(price * feePercent / 100) - fixed - roundMoney(price * paymentPercent / 100)) >= 0.01;
+  // Ponto de partida pela conta exata; os arredondamentos de cada taxa mudam no máximo alguns centavos.
+  let price = Math.max(0.01, Math.ceil(((fixed + 0.01) / (1 - total / 100)) * 100) / 100);
+  while (!covers(price)) price = roundMoney(price + 0.01);
+  while (price > 0.01 && covers(roundMoney(price - 0.01))) price = roundMoney(price - 0.01);
+  return price;
+}

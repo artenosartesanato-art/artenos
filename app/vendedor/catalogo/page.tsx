@@ -35,9 +35,40 @@ import { extensionFor, imageUploadOptions } from "@/lib/image-optimizer";
 import { ProductPhotosField, photosFromUrls, releasePhotos, type PhotoSlot } from "@/components/product-photos-field";
 import { EMPTY_VARIATIONS, ProductVariationsField, type VariationsState } from "@/components/product-variations-field";
 import { ProductPricingPanel, type AppliedPricing } from "@/components/product-pricing-panel";
+import { DEFAULT_PAYMENT_FEES, itemFeeFrom, minimumPrice } from "@/lib/pricing";
 import {
   buildRows, cleanText, groupsFromSaved, normalizeOption, variationTotals, variationsError, type SavedVariant,
 } from "@/lib/product-variations";
+
+/** Taxas que saem de cada venda (tela Tarifa) e o preço mínimo que as cobre. */
+type PriceFloor = { minimum: number; platformPercent: number; itemFee: number; paymentPercent: number };
+
+async function loadPriceFloor(): Promise<PriceFloor | null> {
+  const supabase = getSupabase();
+  const [settings, fees, itemFeeResponse] = await Promise.all([
+    Promise.resolve(supabase.rpc("get_pricing_calculator_settings")).catch(() => ({ data: null, error: true })),
+    Promise.resolve(supabase.rpc("get_payment_fee_settings")).catch(() => ({ data: null, error: true })),
+    Promise.resolve(supabase.rpc("get_item_fee_settings")).catch(() => ({ data: null, error: true })),
+  ]);
+  const setting = (Array.isArray(settings.data) ? settings.data[0] : settings.data) as { platform_fee_percent?: number } | null;
+  const platformPercent = Number(setting?.platform_fee_percent);
+  if (settings.error || !Number.isFinite(platformPercent)) return null;
+  const feeRow = (Array.isArray(fees.data) ? fees.data[0] : fees.data) as { pix_percent?: number; card_percent?: number } | null;
+  const paymentFees = !fees.error && feeRow
+    ? { pix: Number(feeRow.pix_percent ?? DEFAULT_PAYMENT_FEES.pix), card: Number(feeRow.card_percent ?? DEFAULT_PAYMENT_FEES.card) }
+    : null;
+  const itemFee = itemFeeFrom(itemFeeResponse) ?? 0;
+  const minimum = minimumPrice(platformPercent, paymentFees, itemFee);
+  if (minimum === null) return null;
+  return { minimum, platformPercent, itemFee, paymentPercent: paymentFees ? Math.max(paymentFees.pix, paymentFees.card) : 0 };
+}
+
+const percentText = (value: number) => `${value.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
+
+/** Mensagem de duas linhas: o mínimo e o porquê. */
+function priceFloorMessage(floor: PriceFloor) {
+  return `Preço abaixo do mínimo de ${money.format(floor.minimum)}. Abaixo disso, as taxas da Artenós e do Mercado Pago ficam maiores que o valor da venda e a loja sai no prejuízo.`;
+}
 
 type CatalogStatus = "all" | "published" | "draft" | "out_of_stock" | "ready";
 
@@ -156,6 +187,7 @@ function errorMessage(error: unknown) {
     "dimensões",
     "volumes",
     "prazo de produção",
+    "Preço abaixo do mínimo",
   ];
   const blocked = moderationError(error);
   if (blocked) return blocked;
@@ -190,6 +222,14 @@ export default function ProductCatalogPage() {
   const [pricingOpen, setPricingOpen] = useState(false);
   const [appliedPricing, setAppliedPricing] = useState<AppliedPricing | null>(null);
   const [changingStatusId, setChangingStatusId] = useState<string | null>(null);
+  // Preço mínimo (cobre todas as taxas). null = ainda não carregado: o banco continua barrando.
+  const [priceFloor, setPriceFloor] = useState<PriceFloor | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void loadPriceFloor().then((floor) => { if (active) setPriceFloor(floor); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   async function loadCatalog(
     nextQuery = query,
@@ -389,6 +429,16 @@ export default function ProductCatalogPage() {
   const variantRows = variations.enabled ? buildRows(variations.groups, variations.values) : [];
   const variantTotals = variationTotals(variantRows);
   const hasVariations = variations.enabled && variations.groups.length > 0;
+  const typedPrice = hasVariations ? variantTotals.minPrice : Number(form.price);
+  const belowFloor = Boolean(priceFloor && typedPrice > 0 && typedPrice < priceFloor.minimum);
+  const priceFloorHint = priceFloor && (
+    <small className={`catalog-price-floor${belowFloor ? " is-below" : ""}`} id="preco-minimo" role={belowFloor ? "alert" : undefined}>
+      {belowFloor ? <strong>Abaixo do mínimo de {money.format(priceFloor.minimum)}.</strong> : <strong>Mínimo: {money.format(priceFloor.minimum)}.</strong>}{" "}
+      Cobre a tarifa da Artenós ({percentText(priceFloor.platformPercent)}
+      {priceFloor.itemFee > 0 ? ` + ${money.format(priceFloor.itemFee)} por item` : ""})
+      {priceFloor.paymentPercent > 0 ? ` e o Mercado Pago (até ${percentText(priceFloor.paymentPercent)})` : ""}. Para ter lucro, cobre acima disso.
+    </small>
+  );
 
   async function saveProduct(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -414,6 +464,10 @@ export default function ProductCatalogPage() {
     if (variationProblem) return toast.error(variationProblem);
     if (!Number.isFinite(price) || price < 0.01)
       return toast.error("Informe um preço válido.");
+    if (priceFloor && price < priceFloor.minimum)
+      return toast.error(priceFloorMessage(priceFloor), {
+        description: hasVariations ? "Confira o preço de cada variação." : "Use “Calcular preço ideal” para chegar a um preço com lucro.",
+      });
     if (!Number.isInteger(stock) || stock < 0)
       return toast.error("Informe um estoque válido.");
     if (
@@ -955,6 +1009,7 @@ export default function ProductCatalogPage() {
                     placeholder="Conte os materiais, medidas, técnica e detalhes da peça"
                   />
                   {hasVariations ? (
+                    <>
                     <p className="catalog-variation-summary" role="note">
                       <Layers size={15} />
                       <span>
@@ -969,6 +1024,8 @@ export default function ProductCatalogPage() {
                         {" · "}{variantTotals.totalStock} em estoque no total.
                       </span>
                     </p>
+                    {priceFloorHint}
+                    </>
                   ) : (
                   <div className="catalog-fields-row">
                       <label>
@@ -987,8 +1044,11 @@ export default function ProductCatalogPage() {
                             }
                             placeholder="0,00"
                             required
+                            aria-invalid={belowFloor || undefined}
+                            aria-describedby={priceFloor ? "preco-minimo" : undefined}
                           />
                         </span>
+                        {priceFloorHint}
                       </label>
                       <label>
                         <span>Estoque</span>
