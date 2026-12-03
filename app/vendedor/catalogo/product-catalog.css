@@ -1922,3 +1922,26 @@
   color: var(--an-text-muted);
   font-size: 11px;
 }
+
+/* Preço mínimo da peça: cobre as taxas (Artenós + Mercado Pago). */
+.catalog-modal .catalog-price-floor,
+.catalog-form-main label > small.catalog-price-floor {
+  align-self: stretch;
+  display: block;
+  margin: 0;
+  color: var(--an-text-muted, #6f5a50);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.catalog-price-floor strong {
+  color: var(--artenos-marrom);
+  font-weight: 750;
+}
+.catalog-price-floor.is-below,
+.catalog-price-floor.is-below strong {
+  color: var(--an-erro, #a23827);
+}
+.catalog-form-main input[aria-invalid="true"] {
+  border-color: var(--an-erro, #a23827);
+}
