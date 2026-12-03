@@ -753,7 +753,7 @@ export default function StorePanelPage() {
                 </div>
                 <div>
                   <small>{product.category_name || "Sem categoria"}</small>
-                  <h3>{product.name}</h3>
+                  <h3 title={product.name}>{product.name}</h3>
                   <strong>{money.format(Number(product.price))}</strong>
                   <p>
                     {product.stock === null
