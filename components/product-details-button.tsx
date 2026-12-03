@@ -20,7 +20,7 @@ import {
   Truck,
 } from "@/components/icons";
 import Link from "next/link";
-import { requestShippingQuotes } from "@/lib/shipping-quote";
+import { requestGuestShippingEstimate, requestShippingQuotes } from "@/lib/shipping-quote";
 import type { ShippingOption } from "@/lib/cart-groups";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { getSupabase } from "@/lib/supabase";
@@ -90,7 +90,8 @@ export function ProductDetailsButton({ product, children, cartDisabled = false }
   cartDisabled?: boolean;
 }) {
   const titleId = useId();
-  const { cep, favoriteIds, pendingFavoriteIds, userId } = useMarketplace();
+  const { cep, favoriteIds, pendingFavoriteIds, userId, setGuestCep } = useMarketplace();
+  const [guestCepInput, setGuestCepInput] = useState("");
   const { addToCart, toggleFavorite, pendingCartIds } = useStorefrontActions();
   const { buyNow: startBuyNowFlow, prepare: prepareBuyNow } = useBuyNow();
   const [buying, setBuying] = useState(false);
@@ -218,18 +219,33 @@ export function ProductDetailsButton({ product, children, cartDisabled = false }
     if (variant) setQuantity((current) => Math.max(1, Math.min(current, variant.max_quantity || 1)));
   }
 
-  async function estimateFreight() {
+  async function estimateFreight(destination = cep) {
     if (!requireChoice()) return;
     setFreight({ loading: true, error: "", options: null });
-    if (!(await prepareBuyNow(product.id, quantity, selected?.id ?? null))) return setFreight({ loading: false, error: "", options: null });
     try {
-      const groups = await requestShippingQuotes(cep, "buy_now");
+      let groups;
+      if (userId) {
+        if (!(await prepareBuyNow(product.id, quantity, selected?.id ?? null))) return setFreight({ loading: false, error: "", options: null });
+        groups = await requestShippingQuotes(destination, "buy_now");
+      } else {
+        // Sem login: estimativa pelo CEP informado (o frete final é confirmado depois de entrar).
+        groups = await requestGuestShippingEstimate(destination, [{ productId: product.id, variantId: selected?.id ?? null, quantity }]);
+      }
       const group = groups[0];
-      if (!group || group.error) throw new Error(group?.error || "Não foi possível calcular o frete desta peça.");
+      if (!group || group.error) throw new Error(group?.error || "Nenhuma transportadora atende este CEP para esta peça.");
       setFreight({ loading: false, error: "", options: group.options.slice(0, 3) });
     } catch (error) {
-      setFreight({ loading: false, error: error instanceof Error ? error.message : "Não foi possível calcular o frete.", options: null });
+      setFreight({ loading: false, error: error instanceof Error ? error.message : "Não conseguimos calcular o frete agora.", options: null });
     }
+  }
+
+  function applyGuestCep(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const digits = guestCepInput.replace(/\D/g, "");
+    if (digits.length !== 8) return setFreight({ loading: false, error: "Digite os 8 números do CEP.", options: null });
+    setGuestCep(digits);
+    setGuestCepInput("");
+    void estimateFreight(digits);
   }
 
   // Galeria: até 3 fotos (capa + extras); com mais de uma, aparecem as miniaturas.
@@ -311,8 +327,18 @@ export function ProductDetailsButton({ product, children, cartDisabled = false }
               <Truck size={16} />
               <div>
                 <strong>Frete e prazo</strong>
-                {!userId ? (
-                  <span>Entre na sua conta para calcular para o seu CEP.</span>
+                {!userId && !/^\d{8}$/.test(cep) ? (
+                  <form className="product-freight-cep" onSubmit={applyGuestCep} noValidate>
+                    <label htmlFor={`${titleId}-cep`}>{freight.error || "Informe seu CEP para ver o frete e o prazo."}</label>
+                    <span>
+                      <input id={`${titleId}-cep`} className="an-input" inputMode="numeric" autoComplete="postal-code"
+                        placeholder="00000-000" maxLength={9} value={guestCepInput}
+                        onChange={(event) => setGuestCepInput(event.target.value.replace(/\D/g, "").slice(0, 8).replace(/(\d{5})(\d)/, "$1-$2"))} />
+                      <button type="submit" className="an-btn an-btn--secondary an-btn--sm" disabled={freight.loading}>
+                        {freight.loading ? "Calculando…" : "Calcular"}
+                      </button>
+                    </span>
+                  </form>
                 ) : !/^\d{8}$/.test(cep) ? (
                   <span>Cadastre seu CEP no perfil para calcular.</span>
                 ) : freight.options ? (
@@ -324,6 +350,11 @@ export function ProductDetailsButton({ product, children, cartDisabled = false }
                         <b>{isPickupOption(option) ? "Grátis" : money.format(option.price)}</b>
                       </li>
                     ))}
+                    {!userId && (
+                      <li className="product-freight-note">
+                        Estimativa para o CEP {cep.slice(0, 5)}-{cep.slice(5)}. O valor é confirmado depois de entrar na conta.
+                      </li>
+                    )}
                   </ul>
                 ) : (
                   <span>

@@ -549,7 +549,14 @@
   overflow-x: auto;
   border: 1px solid var(--an-line);
   border-radius: var(--an-r-lg);
-  background: var(--an-surface);
+  /* Sombra suave na borda que ainda tem colunas para o lado (some ao chegar no fim):
+     no celular, mostra que a tabela continua ao arrastar. */
+  background:
+    linear-gradient(to right, var(--an-surface) 40%, transparent) left center / 28px 100% no-repeat local,
+    linear-gradient(to left, var(--an-surface) 40%, transparent) right center / 28px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgb(75 48 38 / 0.16), transparent) left center / 12px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgb(75 48 38 / 0.16), transparent) right center / 12px 100% no-repeat scroll,
+    var(--an-surface);
 }
 .adm-table {
   width: 100%;

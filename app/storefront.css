@@ -1327,6 +1327,28 @@
 .product-freight-options b {
   color: var(--an-text);
 }
+.product-freight-options li.product-freight-note {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--an-fs-xs);
+}
+.product-freight-cep {
+  display: grid;
+  gap: 6px;
+  margin-top: 2px;
+}
+.product-freight-cep label {
+  color: var(--an-text-muted);
+}
+.product-freight-cep > span {
+  display: flex;
+  gap: 8px;
+}
+.product-freight-cep .an-input {
+  width: 130px;
+  min-height: 36px;
+  padding-block: 6px;
+}
 .product-details-fav {
   border-color: var(--an-line-strong);
 }
@@ -1840,11 +1862,18 @@ div.product-details-description :is(ul, ol) {
     gap: 22px;
     padding-block: 32px 22px;
   }
+  /* Cada opção em duas linhas (serviço + preço, prazo embaixo): o espaço entre opções
+     é maior que o espaço dentro de cada uma, para não misturar prazo e serviço. */
+  .product-freight-options {
+    gap: 10px;
+  }
   .product-freight-options li {
     grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 0;
   }
   .product-freight-options li > span:nth-child(2) {
     grid-row: 2;
+    font-size: var(--an-fs-sm);
   }
 }
 @media (max-width: 359px) {
@@ -2784,6 +2813,39 @@ div.product-details-description :is(ul, ol) {
 @media (min-width: 761px) and (max-width: 1024px) {
   .store-search-desktop {
     width: clamp(300px, 40vw, 420px);
+  }
+}
+/* Com mais ícones (painel da loja, sininho, nome longo), a busca cede espaço em vez de
+   empurrar o carrinho para fora da tela. Com espaço sobrando, nada muda. */
+@media (min-width: 761px) {
+  .store-header-main {
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+  }
+  .store-search-desktop {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+/* Celulares pequenos: logo proporcional e ícones um pouco mais juntos (alvo de toque de 40 px),
+   para o carrinho caber mesmo com o painel da loja e o sininho. */
+@media (max-width: 420px) {
+  .store-header-main .brand-wordmark {
+    width: clamp(96px, 30vw, 128px);
+  }
+  .store-header-actions {
+    gap: 2px;
+  }
+  .store-header-actions .store-header-link {
+    min-width: 40px;
+    padding: 0 8px;
+  }
+  .store-header-actions .store-seller-switch {
+    width: 40px;
+    min-height: 40px;
+    margin-right: 2px;
+  }
+  .store-account-menu .store-account > svg:last-child {
+    display: none;
   }
 }
 

@@ -8,8 +8,6 @@ import { findBlockedTerm } from "@/lib/moderation";
 import { playUiSound } from "@/lib/ui-sound";
 import { specialtyValueError } from "@/lib/store-specialties";
 import { SpecialtyField } from "@/components/specialty-field";
-import { StoryChecklist } from "@/components/story-checklist";
-import { meaningfulTextError } from "@/lib/text-quality";
 import { MINIMUM_AGE, checkBirthDate, maskBirthDate } from "@/lib/birth-date";
 
 type SellerRequest = {
@@ -31,7 +29,6 @@ export function SellerUpgrade() {
   const [formOpen, setFormOpen] = useState(false);
   const [storeName, setStoreName] = useState("");
   const [specialty, setSpecialty] = useState("");
-  const [story, setStory] = useState("");
   // Idade mínima vale só para quem vende: o cliente informa a data ao pedir a loja.
   const [birthMissing, setBirthMissing] = useState(false);
   const [birthDate, setBirthDate] = useState("");
@@ -50,7 +47,6 @@ export function SellerUpgrade() {
       setRequest(row);
       setStoreName(row.store_name ?? "");
       setSpecialty(row.specialty ?? "");
-      setStory(row.story ?? "");
     }
     setLoaded(true);
   }, []);
@@ -71,9 +67,7 @@ export function SellerUpgrade() {
     if (sending) return;
     const specialtyProblem = specialtyValueError(specialty);
     if (specialtyProblem) return setError(specialtyProblem);
-    const storyProblem = meaningfulTextError(story, "A história da loja");
-    if (storyProblem) return setError(storyProblem);
-    if (findBlockedTerm(`${storeName} ${specialty} ${story}`)) return setError("Os dados da loja contêm termos que não são permitidos na Artenós.");
+    if (findBlockedTerm(`${storeName} ${specialty}`)) return setError("Os dados da loja contêm termos que não são permitidos na Artenós.");
     const birth = birthMissing ? checkBirthDate(birthDate) : null;
     if (birth && !birth.ok) return setError(birth.message);
     setSending(true);
@@ -87,7 +81,8 @@ export function SellerUpgrade() {
       setBirthMissing(false);
     }
     const { error: sendError } = await getSupabase().rpc("request_seller_profile", {
-      p_store_name: storeName.trim(), p_specialty: specialty.trim(), p_story: story.trim(),
+      // A história é escrita depois da aprovação, em Minha loja.
+      p_store_name: storeName.trim(), p_specialty: specialty.trim(), p_story: null,
     });
     setSending(false);
     if (sendError) return setError(sendError.message || "Não foi possível enviar agora. Tente de novo.");
@@ -161,12 +156,6 @@ export function SellerUpgrade() {
               placeholder="Ex.: Ateliê da Ana" data-autofocus />
           </label>
           <SpecialtyField value={specialty} onChange={setSpecialty} labelClassName="an-field" label="Especialidade" />
-          <label className="an-field">
-            <span>História da loja</span>
-            <textarea value={story} onChange={(event) => setStory(event.target.value)} rows={4} maxLength={1200} required
-              placeholder="Conte como você começou, as técnicas e os materiais que usa (pelo menos 40 caracteres)." />
-            <StoryChecklist value={story} />
-          </label>
           {birthMissing && (
             <label className="an-field">
               <span>Data de nascimento</span>

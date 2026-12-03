@@ -301,6 +301,16 @@ img {
   --btn-bg: var(--artenos-perola);
   --btn-border: var(--artenos-marrom);
 }
+/* Pêssego: ações da precificação (fundo claro, texto marrom). */
+.an-btn--peach {
+  --btn-bg: var(--artenos-pessego);
+  --btn-fg: var(--artenos-marrom);
+  --btn-border: color-mix(in srgb, var(--artenos-argila) 35%, var(--artenos-pessego));
+}
+.an-btn--peach:hover {
+  --btn-bg: color-mix(in srgb, var(--artenos-pessego) 82%, var(--artenos-argila));
+  --btn-fg: var(--artenos-marrom);
+}
 .an-btn--moss {
   --btn-bg: var(--artenos-musgo);
 }

@@ -35,7 +35,6 @@ import {
   type FieldErrors,
 } from "@/lib/registration-validation";
 import "../storefront.css";
-import { StoryChecklist } from "@/components/story-checklist";
 
 type AccountType = "client" | "artisan";
 type Tab = "login" | AccountType;
@@ -50,7 +49,6 @@ function RegisterForm({ type, returnTo, onGoToLogin }: { type: AccountType; retu
   const [done, setDone] = useState<string | null>(null);
   const [existingAccount, setExistingAccount] = useState(false);
   const [specialtyChoice, setSpecialtyChoice] = useState("");
-  const [storyDraft, setStoryDraft] = useState("");
   const [passwordDraft, setPasswordDraft] = useState("");
   const clear = (name: string) => setErrors((current) => {
     if (!current[name] && !current._form) return current;
@@ -203,19 +201,6 @@ function RegisterForm({ type, returnTo, onGoToLogin }: { type: AccountType; retu
         <div className="field field-wide field-password-strength">
           <PasswordStrength id="cadastro-senha-forca" password={passwordDraft} />
         </div>
-        {type === "artisan" && (
-          <Field name="story" label="Conte a história da sua loja" error={errors.story} wide
-            hint="Como você começou, o que inspira suas peças e o que torna seu trabalho especial (40 a 1.200 caracteres).">
-            {(props) => (
-              <>
-                <textarea {...props} name="story" maxLength={1200} rows={5}
-                  placeholder="Ex.: comecei a bordar com minha avó, uso linhas de algodão e cada peça leva uma semana…"
-                  onInput={(event) => { setStoryDraft(event.currentTarget.value); clear("story"); }} />
-                <StoryChecklist value={storyDraft} />
-              </>
-            )}
-          </Field>
-        )}
       </div>
       <div className="consent-wrap">
         <label className="consent" htmlFor="campo-terms">

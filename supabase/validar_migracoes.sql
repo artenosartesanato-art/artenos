@@ -308,6 +308,15 @@ checagens as (
                           where n.nspname = 'public' and p.proname = 'mark_checkout_refunded' and p.prosrc ilike '%public.orders%')
          then 'FALTA: rode migrations/20261130_correcoes_auditoria.sql' else 'OK' end
   union all
+  select '20261203 historia_fora_do_cadastro', 'função', 'história da loja opcional no cadastro (Google e cliente que abre loja)',
+    case when exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                       where n.nspname = 'public' and p.proname = 'complete_oauth_signup'
+                         and position('length(story) < 40' in p.prosrc) > 0)
+           or exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                       where n.nspname = 'public' and p.proname = 'request_seller_profile'
+                         and position('v_story <>' in p.prosrc) = 0)
+         then 'FALTA: rode migrations/20261203_historia_fora_do_cadastro.sql' else 'OK' end
+  union all
   -- Sobrecargas duplicadas deixam chamadas ambíguas (acontece ao rodar um script antigo depois de um novo).
   select 'ordem dos scripts', 'sobrecarga', p.proname,
     case when count(*) > 1 then 'ATENÇÃO: ' || count(*) || ' versões; rode de novo os scripts a partir do 06' else 'OK' end

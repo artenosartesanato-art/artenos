@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return NextResponse.json({ error: 'Origem não permitida.' }, { status: 403 });
   const user = await getUserFromRequest(request);
-  if (!user) return NextResponse.json({ error: 'Faça login.' }, { status: 401 });
+  if (!user) return NextResponse.json({ error: 'Sua sessão terminou. Entre de novo na sua conta para ver o pagamento.' }, { status: 401 });
 
   let checkoutId = '';
   try {
@@ -20,19 +20,25 @@ export async function POST(request: Request) {
   } catch {
     // corpo vazio
   }
-  if (!/^[0-9a-f-]{36}$/i.test(checkoutId)) return NextResponse.json({ error: 'Requisição inválida.' }, { status: 400 });
+  if (!/^[0-9a-f-]{36}$/i.test(checkoutId)) return NextResponse.json({ error: 'O endereço desta compra está incompleto. Volte ao carrinho e abra o pagamento de novo.' }, { status: 400 });
 
   const { data: checkout } = await getSupabaseAdmin().from('checkouts').select('*').eq('id', checkoutId).maybeSingle();
   if (!checkout || checkout.client_id !== user.id) {
-    return NextResponse.json({ error: 'Compra não encontrada.' }, { status: 404 });
+    return NextResponse.json({ error: 'Esta compra não foi encontrada na sua conta. Confira se entrou com o mesmo e-mail usado no carrinho.' }, { status: 404 });
   }
   try {
     const route = await resolvePaymentRoute(checkout);
     if (!route.publicKey) {
-      return NextResponse.json({ error: 'Pagamento temporariamente indisponível. A chave pública do Mercado Pago precisa ser configurada.' }, { status: 503 });
+      console.error('[pagamentos] chave pública do Mercado Pago ausente (NEXT_PUBLIC_MP_PUBLIC_KEY ou conta da loja).');
+      return NextResponse.json({ error: 'O pagamento está temporariamente fora do ar por uma configuração da Artenós. Nada foi cobrado; tente de novo mais tarde.' }, { status: 503 });
     }
     return NextResponse.json({ publicKey: route.publicKey, mode: route.mode });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : 'Pagamento indisponível.' }, { status: 409 });
+    console.error('[pagamentos] não foi possível preparar o pagamento:', error);
+    const known = error instanceof Error && /^A loja /.test(error.message);
+    return NextResponse.json({
+      error: known ? (error as Error).message
+        : 'Não conseguimos abrir o formulário de pagamento desta loja agora. Atualize a página em instantes.',
+    }, { status: 409 });
   }
 }

@@ -26,11 +26,17 @@
 .payment-main textarea { box-sizing: border-box; width: 100%; max-width: 100%; background: var(--artenos-perola); border: 1px solid #d8cbbb; border-radius: 12px; padding: 16px; color: var(--artenos-marrom); resize: vertical; font: .85rem monospace; }
 .payment-card > img { display: block; max-width: 100%; height: auto; background: white; padding: 10px; border-radius: 12px; margin: 24px auto; }
 .payment-notice { padding: 16px 20px; border: 1px solid #d9bea6; border-radius: 12px; background: #fff8ed; line-height: 1.6; }
+.payment-notice:focus { outline: none; }
+.payment-notice--error { border-color: #e3b4a6; border-left: 4px solid var(--an-erro, #a23827); background: var(--an-erro-fundo, #fbe9e4); color: #6e2417; }
 .payment-actions { display: flex; flex-wrap: wrap; gap: 12px; padding-top: 24px; }
 .payment-actions p { width: 100%; color: #715a4f; font-size: .85rem; line-height: 1.6; }
 .payment-main .payment-cancel { background: transparent; border-color: #b9a79b; color: var(--artenos-marrom); }
+/* Comprovante: link para as mensagens como botão secundário, ao lado de "Imprimir". */
+.payment-receipt-link { display: inline-flex; align-items: center; justify-content: center; margin: 10px 0 0 10px; padding: 11px 22px; border: 1px solid var(--an-line-strong); border-radius: 999px; color: var(--artenos-marrom); font-weight: 600; text-decoration: none; transition: border-color .2s ease, background .2s ease; }
+.payment-receipt-link:hover { border-color: var(--artenos-marrom); background: color-mix(in srgb, var(--artenos-pessego) 30%, transparent); }
 @media (max-width: 540px) {
   .payment-main { width: calc(100% - 24px); padding-top: 24px; }
+  .payment-card > button, .payment-receipt-link { width: 100%; margin: 10px 0 0; }
   .payment-summary { padding: 16px; }
   .payment-summary li, .payment-amount, .payment-total { gap: 12px; }
   .payment-total strong { font-size: 1.2rem; }
@@ -39,7 +45,7 @@
 }
 @media print {
   .payment-page header, .payment-page footer, .payment-back, .payment-steps,
-  .payment-actions, .payment-card > button { display: none !important; }
+  .payment-actions, .payment-card > button, .payment-receipt-link { display: none !important; }
   .payment-main { width: 100%; padding: 0; }
   .payment-card { box-shadow: none; border: 0; }
 }

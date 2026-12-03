@@ -610,7 +610,7 @@ export default function ApprovalsPage() {
                         label="Especialidade"
                         value={detail.specialty}
                       />
-                      <DetailItem label="História" value={detail.story} />
+                      <DetailItem label="História" value={detail.story?.trim() || "Ainda não escrita. A loja conta depois, em Minha loja."} />
                     </dl>
                   </section>
                   <section>

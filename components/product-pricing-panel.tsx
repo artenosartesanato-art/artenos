@@ -284,7 +284,7 @@ export function ProductPricingPanel({ open, onClose, productId, productName, cur
       </div>
 
       <footer className="an-drawer-footer">
-        <button type="button" className="an-btn an-btn--lg an-btn--block" onClick={apply} disabled={!canApply} data-autofocus>
+        <button type="button" className="an-btn an-btn--peach an-btn--lg an-btn--block" onClick={apply} disabled={!canApply} data-autofocus>
           <Check size={18} />
           {variationCount > 0
             ? `Usar ${money.format(result.suggestedPrice)} em todas as ${variationCount} variações`

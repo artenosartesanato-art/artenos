@@ -4,10 +4,16 @@
 
 .pricing-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 24px;
+  gap: 16px 24px;
   margin-bottom: 28px;
+}
+
+.pricing-heading > div {
+  flex: 1 1 420px;
+  min-width: 0;
 }
 
 .pricing-heading h1 {
@@ -25,10 +31,14 @@
   line-height: 1.55;
 }
 
+/* Tarifas da Artenós e do Mercado Pago: quebra a linha (e desce para baixo do título)
+   em vez de empurrar a página para o lado. */
 .pricing-heading > span {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  max-width: 100%;
   padding: 9px 13px;
-  border-radius: 999px;
+  border-radius: var(--an-r-md);
+  line-height: 1.5;
   background: var(--artenos-perola);
   color: var(--artenos-musgo);
   font-size: 11px;
@@ -291,12 +301,13 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border: 0;
+  border: 1px solid color-mix(in srgb, var(--artenos-argila) 35%, var(--artenos-pessego));
   border-radius: 9px;
-  background: var(--artenos-marrom);
-  color: #fff;
+  background: var(--artenos-pessego);
+  color: var(--artenos-marrom);
   font-weight: 800;
   cursor: pointer;
+  transition: background-color .15s ease;
 }
 
 .pricing-save-actions {
@@ -324,7 +335,7 @@
 }
 
 .pricing-save:hover:not(:disabled) {
-  background: var(--artenos-marrom);
+  background: color-mix(in srgb, var(--artenos-pessego) 82%, var(--artenos-argila));
 }
 
 .pricing-save:disabled {

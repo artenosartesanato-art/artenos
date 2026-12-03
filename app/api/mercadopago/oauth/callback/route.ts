@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { connectWithCode, OAUTH_BINDING_COOKIE, verifyOAuthState } from '@/lib/seller-accounts';
+import { connectWithCode, OAUTH_BINDING_COOKIE, PlatformAccountError, verifyOAuthState } from '@/lib/seller-accounts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -33,6 +33,7 @@ export async function GET(request: Request) {
     await connectWithCode(artisanId, code);
     return back('conectado');
   } catch (error) {
+    if (error instanceof PlatformAccountError) return back('conta-artenos');
     console.error('[mercadopago-oauth] falha ao conectar loja', artisanId, error);
     return back(/outra loja/i.test(String(error)) ? 'em-uso' : 'erro');
   }
