@@ -154,8 +154,9 @@
   background: #fff;
   box-shadow: 0 6px 18px #4b302608;
 }
+/* Foto quadrada, igual à vitrine que o cliente vê. */
 .catalog-product-image {
-  height: 205px;
+  aspect-ratio: 1;
   position: relative;
   display: grid;
   place-items: center;
@@ -163,6 +164,8 @@
   overflow: hidden;
 }
 .catalog-product-image > img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -723,9 +726,6 @@
   .catalog-grid {
     grid-template-columns: 1fr;
   }
-  .catalog-product-image {
-    height: 260px;
-  }
   .catalog-modal-backdrop {
     align-items: end;
     padding: 0;
@@ -764,9 +764,6 @@
   }
   .catalog-fields-row.is-three {
     grid-template-columns: 1fr;
-  }
-  .catalog-product-image {
-    height: 220px;
   }
   .catalog-modal > header {
     padding: 18px;

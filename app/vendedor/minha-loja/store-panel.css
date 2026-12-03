@@ -623,20 +623,26 @@
 }
 .store-owner-products article {
   min-width: 0;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--artenos-pessego);
   border-radius: 11px;
   background: var(--artenos-perola);
 }
+/* Foto quadrada, igual à vitrine que o cliente vê (sem faixa cortada nem foto vazando). */
 .store-owner-product-image {
-  height: 135px;
+  aspect-ratio: 1;
   position: relative;
+  overflow: hidden;
   display: grid;
   place-items: center;
-  background: var(--artenos-pessego);
+  background: var(--artenos-perola);
   color: var(--an-argila-texto);
 }
 .store-owner-product-image img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -654,6 +660,10 @@
   text-transform: uppercase;
 }
 .store-owner-products article > div:last-child {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   padding: 13px;
 }
 .store-owner-products small {
@@ -663,13 +673,17 @@
   text-transform: uppercase;
 }
 .store-owner-products h3 {
-  min-height: 34px;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   margin: 5px 0 7px;
   color: var(--artenos-marrom);
   font:
     600 15px/1.25 var(--font-display);
 }
 .store-owner-products strong {
+  margin-top: auto;
   color: var(--artenos-marrom);
   font-size: 14px;
 }
@@ -757,10 +771,8 @@
     flex-direction: column;
   }
   .store-owner-products {
-    grid-template-columns: 1fr;
-  }
-  .store-owner-product-image {
-    height: 190px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
   .store-catalog-note {
     align-items: flex-start;
