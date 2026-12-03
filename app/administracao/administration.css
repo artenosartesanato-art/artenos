@@ -354,11 +354,12 @@
   cursor: pointer;
 }
 
+/* Todos os status à vista (quebram linha), sem filtro escondido atrás da borda. */
 .admin-filters {
   padding: 0 20px 17px;
   display: flex;
+  flex-wrap: wrap;
   gap: 7px;
-  overflow-x: auto;
 }
 
 .admin-filters button {
