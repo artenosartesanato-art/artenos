@@ -87,10 +87,10 @@ export function describeProviderError(error: ProviderError, ctx: { isPix: boolea
       'O Pix não está disponível porque a conta que recebe ainda não tem chave Pix no Mercado Pago. ' +
       'Pague com cartão ou tente o Pix mais tarde.');
   }
-  if (/payer and collector|same user|invalid users involved|cannot pay to yourself|collector.*payer/.test(raw)) {
+  if (/payer and collector|same user|invalid users involved|cannot pay to yourself|collector.*payer|payer.*email.*forbidden|email.*forbidden|forbidden.*email/.test(raw)) {
     return out('same_account',
-      'O e-mail usado para pagar é o mesmo da conta do Mercado Pago que recebe a venda. ' +
-      'Para comprar, entre na Artenós com outra conta (outro e-mail).');
+      'O e-mail usado para pagar é o mesmo da conta do Mercado Pago que recebe esta venda, por isso nada foi cobrado. ' +
+      'Digite outro e-mail no formulário de pagamento (um que não seja da conta que recebe) e toque em Pagar.');
   }
   if (/card_token|card token|invalid card|card.*token|token.*card|security_code/.test(raw) && !ctx.isPix) {
     return out('card_token',
@@ -104,8 +104,8 @@ export function describeProviderError(error: ProviderError, ctx: { isPix: boolea
   }
   if (/email/.test(raw)) {
     return out('payer_data',
-      'O e-mail informado para o pagamento não foi aceito pelo Mercado Pago. ' +
-      'Confira o e-mail no formulário e tente de novo.');
+      'O Mercado Pago não aceitou o e-mail digitado no formulário de pagamento, e nada foi cobrado. ' +
+      'Confira se o e-mail está completo e correto (ex.: nome@gmail.com) e toque em Pagar de novo.');
   }
   if (/transaction_amount/.test(raw)) {
     return out('amount',

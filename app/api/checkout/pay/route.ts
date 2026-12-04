@@ -7,6 +7,7 @@ import { paymentAttemptAllowed } from '../../../../lib/payment-rate-limit';
 import { resolvePaymentRoute, type PaymentRoute } from '../../../../lib/checkout-mode';
 import { markSplitBlocked } from '../../../../lib/seller-accounts';
 import { describeProviderError } from '../../../../lib/payment-messages';
+import { pickPayerEmail } from '../../../../lib/payment-payer';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -104,6 +105,12 @@ export async function POST(request: Request) {
   const document = String(profile?.document ?? '').replace(/\D/g, '');
   const [firstName, ...lastNames] = String(profile?.full_name ?? '').trim().split(/\s+/);
 
+  // E-mail digitado no formulário do Mercado Pago (ou, sem ele, o da conta).
+  const payerEmail = pickPayerEmail(formData, user.email);
+  if (!payerEmail) {
+    return NextResponse.json({ code: 'payer_data', error: 'Informe um e-mail válido no formulário de pagamento e toque em Pagar de novo. Nada foi cobrado.' }, { status: 400 });
+  }
+
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? '';
   const payload: Record<string, unknown> = {
     transaction_amount: Number(checkout.total_amount),
@@ -112,7 +119,7 @@ export async function POST(request: Request) {
     external_reference: checkoutId,
     statement_descriptor: 'ARTENOS',
     payer: {
-      email: user.email,
+      email: payerEmail,
       first_name: firstName || undefined,
       last_name: lastNames.join(' ') || undefined,
       identification: document ? { type: document.length === 14 ? 'CNPJ' : 'CPF', number: document } : undefined,
@@ -200,7 +207,9 @@ export async function POST(request: Request) {
         error: !creationDefinitelyRejected && described.code === 'pix_key_missing'
           ? 'O Pix ficou indisponível e não sabemos se a cobrança foi criada. Toque em Atualizar status antes de tentar outra forma de pagamento.'
           : described.message,
-      }, { status: 502 });
+      // Recusa explícita (dado não aceito) é 422; só o resultado incerto (Mercado Pago fora do
+      // ar ou demorando) é 502.
+      }, { status: creationDefinitelyRejected ? 422 : 502 });
     }
     console.error('[pagamentos] erro inesperado:', error);
     return NextResponse.json({ error: 'Algo deu errado do nosso lado ao enviar o pagamento. Toque em Atualizar status antes de tentar de novo, para não pagar duas vezes.' }, { status: 500 });

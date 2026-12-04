@@ -143,11 +143,14 @@
 }
 .catalog-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 15px;
+  /* Cards pequenos: cabem 4 ou 5 por linha no computador. */
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 14px;
 }
 .catalog-product {
   min-width: 0;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--artenos-pessego);
   border-radius: 14px;
@@ -173,18 +176,18 @@
 .catalog-product-image > div {
   display: grid;
   justify-items: center;
-  gap: 8px;
+  gap: 6px;
   color: var(--artenos-marrom);
   font-size: 11px;
 }
 .catalog-product-image > span {
   position: absolute;
-  top: 10px;
-  left: 10px;
-  padding: 6px 9px;
+  top: 8px;
+  left: 8px;
+  padding: 4px 8px;
   border-radius: 999px;
   color: #fff;
-  font-size: 11px;
+  font-size: 9.5px;
   font-weight: 850;
   letter-spacing: 0.5px;
   text-transform: uppercase;
@@ -197,56 +200,65 @@
 }
 .catalog-product-image > em {
   position: absolute;
-  top: 10px;
-  right: 10px;
-  padding: 6px 9px;
+  top: 8px;
+  right: 8px;
+  padding: 4px 8px;
   border-radius: 999px;
   background: #b26b4fe8;
   color: #fff;
-  font-size: 11px;
+  font-size: 9.5px;
   font-style: normal;
   font-weight: 850;
   text-transform: uppercase;
 }
 .catalog-product-body {
-  padding: 17px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
 }
 .catalog-product-body > small {
   color: var(--an-argila-texto);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.6px;
   text-transform: uppercase;
 }
 .catalog-product-body h2 {
-  min-height: 42px;
-  margin: 6px 0 7px;
+  min-height: 36px;
+  display: -webkit-box;
+  margin: 4px 0 5px;
+  overflow: hidden;
   color: var(--artenos-marrom);
   font:
-    600 18px/1.2 var(--font-display);
+    600 15px/1.2 var(--font-display);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .catalog-product-body > p {
-  height: 48px;
+  height: 32px;
+  flex-shrink: 0;
   display: -webkit-box;
-  margin: 0;
+  margin: 0 0 10px;
   color: var(--an-argila-texto);
-  font-size: 11px;
-  line-height: 1.55;
+  font-size: 10.5px;
+  line-height: 1.5;
   -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
 }
 .catalog-product-data {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 10px;
-  margin-top: 14px;
-  padding-top: 13px;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 9px;
   border-top: 1px solid var(--artenos-pessego);
 }
 .catalog-product-data strong {
   color: var(--artenos-marrom);
-  font-size: 16px;
+  font-size: 14px;
 }
 .catalog-product-data span {
   color: var(--an-argila-texto);
@@ -256,24 +268,25 @@
 .catalog-made-to-order {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-top: 9px;
+  gap: 5px;
+  margin-top: 7px;
   color: var(--artenos-musgo);
   font-size: 11px;
   font-weight: 800;
 }
 .catalog-product-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr 40px;
-  gap: 8px;
-  margin-top: 15px;
+  grid-template-columns: 1fr 1fr 34px;
+  gap: 6px;
+  margin-top: 11px;
 }
 .catalog-product-actions button {
-  min-height: 36px;
+  min-height: 34px;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
+  padding: 0 6px;
   border: 1px solid var(--artenos-pessego);
   border-radius: 8px;
   background: #fff;
@@ -693,9 +706,6 @@
   font-weight: 750;
 }
 @media (max-width: 1050px) {
-  .catalog-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .catalog-overview {
     grid-template-columns: 1fr 1fr;
   }
@@ -723,8 +733,36 @@
   .catalog-toolbar > select {
     width: 100%;
   }
+  /* Celular: dois cards por linha. */
   .catalog-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .catalog-product-body {
+    padding: 10px;
+  }
+  .catalog-product-body > small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .catalog-product-body h2 {
+    min-height: 34px;
+    font-size: 14px;
+  }
+  .catalog-product-data {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+  }
+  /* Editar e lixeira em cima; Publicar/Pausar na linha de baixo, inteiro. */
+  .catalog-product-actions {
+    grid-template-columns: 1fr 34px;
+  }
+  .catalog-product-actions button.is-publish,
+  .catalog-product-actions button.is-pause {
+    grid-column: 1 / -1;
+    grid-row: 2;
   }
   .catalog-modal-backdrop {
     align-items: end;
@@ -1373,6 +1411,7 @@
   margin: 6px 0 2px;
 }
 .catalog-product-tags span {
+  max-width: 100%;
   display: inline-flex;
   align-items: center;
   gap: 4px;

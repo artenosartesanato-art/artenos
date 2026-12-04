@@ -4,11 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { initMercadoPago, Payment } from '@mercadopago/sdk-react';
+import { ArrowLeft, Check, CheckCircle2, Clock3, Copy, LoaderCircle, LockKeyhole, Printer, RefreshCw, X } from '@/components/icons';
 // Ajuste o caminho se o seu arquivo não estiver em lib/supabase.ts
 import { getSupabase } from '../../../lib/supabase';
 import { notifyCartChanged } from '@/components/marketplace-state';
 import { pendingMessage, rejectionMessage } from '@/lib/payment-messages';
 import '../../storefront.css';
+import '../../carrinho/cart.css';
 import '../payment.css';
 
 type Checkout = {
@@ -207,6 +209,35 @@ export default function PagamentoPage() {
         bankTransfer: 'all' as const, // Pix
         maxInstallments: 12,
       },
+      // Mesmas cores, cantos e botão da plataforma (ver app/globals.css).
+      visual: {
+        hideFormTitle: true,
+        style: {
+          theme: 'default' as const,
+          customVariables: {
+            baseColor: '#566044', // musgo: botão Pagar e opção escolhida, como "Ir para o pagamento"
+            baseColorFirstVariant: '#454d36',
+            baseColorSecondVariant: '#edf0e5',
+            buttonTextColor: '#ffffff',
+            textPrimaryColor: '#4b3026',
+            textSecondaryColor: '#6b5a4e',
+            formBackgroundColor: '#ffffff',
+            inputBackgroundColor: '#ffffff',
+            outlinePrimaryColor: '#9c7c68',
+            outlineSecondaryColor: '#ead8ca',
+            successColor: '#566044',
+            errorColor: '#a23827',
+            fontWeightSemiBold: '700',
+            borderRadiusSmall: '8px',
+            borderRadiusMedium: '12px',
+            borderRadiusLarge: '18px',
+            borderRadiusFull: '999px',
+            formPadding: '16px',
+            inputFocusedBoxShadow: '0 0 0 3px rgb(86 96 68 / 0.28)',
+            inputErrorFocusedBoxShadow: '0 0 0 3px rgb(162 56 39 / 0.22)',
+          },
+        },
+      },
     }),
     []
   );
@@ -288,52 +319,63 @@ export default function PagamentoPage() {
   }
 
   // ---------- tela ----------
+  const productsTotal = items.reduce((sum, item) => sum + Number(item.line_total), 0);
   const summary = (
-    <section className="payment-summary">
-      <h2>Sua compra</h2>
-      <ul>
+    <aside className="cart-summary payment-summary" aria-labelledby="pagamento-resumo">
+      <h2 id="pagamento-resumo">Resumo</h2>
+      <ul className="payment-items">
         {items.map((item) => (
           <li key={item.id}>
-            <span>
-              {item.product_name}
+            <div>
+              <strong>{item.product_name}</strong>
               {item.made_to_order && <small className="payment-item-tag">Sob encomenda</small>}
               {item.product_summary && <small className="payment-item-summary">{item.product_summary}</small>}
               {item.customer_notes && <small className="payment-item-notes">Observações: {item.customer_notes}</small>}
               <small>{item.quantity} × {brl(item.unit_price)}</small>
-            </span>
-            <strong>{brl(item.line_total)}</strong>
+            </div>
+            <span>{brl(item.line_total)}</span>
           </li>
         ))}
       </ul>
-      <p className="payment-amount"><span>Produtos</span><span>{brl(items.reduce((sum, item) => sum + Number(item.line_total), 0))}</span></p>
-      {checkout?.shipping_snapshot?.map((shipping, index) => (
-        <p className="payment-amount" key={index}>
-          <span>Frete · {shipping.company_name}<small>{shipping.service_name}</small></span>
-          <span>{brl(shipping.price)}</span>
-        </p>
-      ))}
-      {checkout && (
-        <p className="payment-total">
-          <span>Total a pagar</span><strong>{brl(checkout.total_amount)}</strong>
-        </p>
-      )}
-    </section>
+      <dl>
+        <div><dt>Produtos</dt><dd>{brl(productsTotal)}</dd></div>
+        {checkout?.shipping_snapshot?.map((shipping, index) => (
+          <div key={index}>
+            <dt>Frete · {shipping.company_name}<small>{shipping.service_name}</small></dt>
+            <dd>{brl(shipping.price)}</dd>
+          </div>
+        ))}
+        {checkout && (
+          <div className="cart-summary-total"><dt>Total</dt><dd>{brl(checkout.total_amount)}</dd></div>
+        )}
+      </dl>
+      <p className="payment-secure"><LockKeyhole size={14} aria-hidden="true" /> Pagamento protegido pelo Mercado Pago. A Artenós não guarda os dados do seu cartão.</p>
+    </aside>
   );
+  const approved = checkout?.status === 'approved';
+  const open = checkout && ['pending', 'awaiting_payment'].includes(checkout.status);
 
   return (
     <div className="store-page payment-page">
-    <main id="conteudo" tabIndex={-1} className="payment-main">
-      <Link className="payment-back" href="/carrinho">← Voltar ao carrinho</Link>
-      <p className="payment-eyebrow">Feito à mão, escolhido por você</p>
-      <h1>Pagamento</h1>
-      <p className="payment-intro">Confira sua compra e escolha como pagar. A confirmação é feita pelo Mercado Pago.</p>
-      <ol className="payment-steps" aria-label="Etapas da compra">
-        <li>Carrinho</li><li aria-current={checkout?.status === 'approved' ? undefined : 'step'}>Pagamento</li><li aria-current={checkout?.status === 'approved' ? 'step' : undefined}>Confirmação</li>
+    <main id="conteudo" tabIndex={-1} className="store-container cart-main payment-main">
+      <Link className="payment-back" href="/carrinho"><ArrowLeft size={16} aria-hidden="true" /> Voltar ao carrinho</Link>
+      <header className="cart-heading">
+        <div>
+          <p className="store-eyebrow">Sua compra</p>
+          <h1>{approved ? 'Pagamento aprovado' : 'Pagamento'}</h1>
+        </div>
+      </header>
+      <ol className="cart-steps" aria-label="Etapas da compra">
+        <li className="is-done"><span><Check size={13} aria-hidden="true" /></span> Carrinho e entrega</li>
+        <li aria-current={approved ? undefined : 'step'} className={approved ? 'is-done' : undefined}>
+          <span>{approved ? <Check size={13} aria-hidden="true" /> : 2}</span> Pagamento
+        </li>
+        <li aria-current={approved ? 'step' : undefined}><span>3</span> Confirmação</li>
       </ol>
       {notice && (
         <p
           ref={noticeRef}
-          className={`payment-notice${notice.tone === 'error' ? ' payment-notice--error' : ''}`}
+          className={`an-alert payment-notice ${notice.tone === 'error' ? 'an-alert--error payment-notice--error' : 'an-alert--info'}`}
           role={notice.tone === 'error' ? 'alert' : 'status'}
           tabIndex={-1}
         >
@@ -341,88 +383,113 @@ export default function PagamentoPage() {
         </p>
       )}
 
-      {checkout?.status === 'approved' && (
-        <section className="payment-card">
-          <h2>Pagamento aprovado — comprovante</h2>
-          <p>
-            Pedido: {checkout.id}
-            <br />
-            Data: {checkout.paid_at ? new Date(checkout.paid_at).toLocaleString('pt-BR') : '—'}
-            <br />
-            Forma de pagamento: {methodLabel(checkout.payment_method)}
-          </p>
-          {summary}
-          <p>
-            {checkout.receipt_sent_at
-              ? `Enviamos o comprovante para ${email}.`
-              : 'Você pode salvar este comprovante em PDF. O envio por e-mail ainda não foi confirmado.'}
-          </p>
-          <button type="button" onClick={() => window.print()}>
-            Imprimir / salvar em PDF
-          </button>
-          <Link className="payment-receipt-link" href="/mensagens">Ir para as mensagens do pedido</Link>
-        </section>
-      )}
-
-      {checkout && (checkout.status === 'cancelled' || checkout.status === 'refunded') && (
-        <p>
-          {checkout.status === 'refunded' ? 'Este pagamento foi reembolsado.' : 'Esta compra foi substituída por outra.'}{' '}
-          <Link href="/carrinho">Voltar ao carrinho</Link>
-        </p>
-      )}
-
-      {checkout?.status === 'awaiting_payment' && (
-        <section className="payment-card">
-          {summary}
-          {checkout.pix_qr_code ? (
-            <>
-              <h2>Pague com Pix</h2>
-              <p>Abra o app do seu banco, escolha Pix e leia o QR Code ou use o código copia e cola.</p>
-              {checkout.pix_expires_at && <p>Válido até {new Date(checkout.pix_expires_at).toLocaleString('pt-BR')}.</p>}
-              {checkout.pix_qr_code_base64 && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={`data:image/png;base64,${checkout.pix_qr_code_base64}`}
-                  alt="QR Code do Pix"
-                  width={220}
-                  height={220}
-                />
-              )}
-              <p>
-                <textarea aria-label="Código Pix copia e cola" readOnly value={checkout.pix_qr_code} rows={4} />
+      {checkout && (
+      <div className="cart-layout payment-layout">
+        <div className="payment-content">
+          {approved && (
+            <section className="payment-card payment-receipt">
+              <span className="payment-receipt-icon" aria-hidden="true"><CheckCircle2 size={28} /></span>
+              <h2>Comprovante</h2>
+              <dl className="payment-receipt-data">
+                <div><dt>Pedido</dt><dd>{checkout.id}</dd></div>
+                <div><dt>Data</dt><dd>{checkout.paid_at ? new Date(checkout.paid_at).toLocaleString('pt-BR') : '—'}</dd></div>
+                <div><dt>Forma de pagamento</dt><dd>{methodLabel(checkout.payment_method)}</dd></div>
+              </dl>
+              <p className="payment-muted">
+                {checkout.receipt_sent_at
+                  ? `Enviamos o comprovante para ${email}.`
+                  : 'Você pode salvar este comprovante em PDF. O envio por e-mail ainda não foi confirmado.'}
               </p>
-              <button type="button" onClick={copyPix}>
-                {copied ? 'Copiado!' : 'Copiar código Pix'}
-              </button>
-              <p>Aguardando o pagamento... esta tela atualiza sozinha quando o Pix for confirmado.</p>
-            </>
-          ) : (
-            <p>Pagamento em análise. Aguarde, esta tela atualiza sozinha.</p>
+              <div className="payment-buttons">
+                <button type="button" className="an-btn an-btn--moss" onClick={() => window.print()}>
+                  <Printer size={16} aria-hidden="true" /> Imprimir / salvar em PDF
+                </button>
+                <Link className="an-btn an-btn--secondary payment-receipt-link" href="/mensagens">Ir para as mensagens do pedido</Link>
+              </div>
+            </section>
           )}
-        </section>
-      )}
 
-      {checkout?.status === 'pending' && (
-        <section className="payment-card">
-          {summary}
-          <h2>Forma de pagamento</h2>
-          {publicKey ? <Payment
-            key={publicKey}
-            initialization={initialization}
-            customization={customization}
-            onSubmit={onSubmit}
-            onError={() => setMessage('O formulário do Mercado Pago não carregou (conexão instável ou bloqueador de anúncios). Atualize a página e tente de novo.')}
-          /> : prepareError ? <p className="payment-notice payment-notice--error" role="alert">{prepareError}</p> : <p role="status">Preparando o pagamento…</p>}
-        </section>
-      )}
-      {checkout && ['pending', 'awaiting_payment'].includes(checkout.status) && (
-        <div className="payment-actions">
-          <button type="button" onClick={() => void sync()}>Atualizar status</button>
-          <button type="button" className="payment-cancel" disabled={cancelling} onClick={() => void cancelCheckout()}>
-            {cancelling ? 'Confirmando cancelamento…' : 'Cancelar esta compra'}
-          </button>
-          <p>Os itens estão reservados para esta compra. Para alterar produtos ou endereço, cancele antes de iniciar outra.</p>
+          {(checkout.status === 'cancelled' || checkout.status === 'refunded') && (
+            <section className="payment-card">
+              <h2>{checkout.status === 'refunded' ? 'Pagamento reembolsado' : 'Compra substituída'}</h2>
+              <p className="payment-muted">
+                {checkout.status === 'refunded' ? 'Este pagamento foi reembolsado.' : 'Esta compra foi substituída por outra.'}
+              </p>
+              <div className="payment-buttons">
+                <Link className="an-btn an-btn--moss" href="/carrinho">Voltar ao carrinho</Link>
+              </div>
+            </section>
+          )}
+
+          {checkout.status === 'awaiting_payment' && (
+            <section className="payment-card">
+              {checkout.pix_qr_code ? (
+                <>
+                  <h2>Pague com Pix</h2>
+                  <p className="payment-muted">Abra o app do seu banco, escolha Pix e leia o QR Code ou use o código copia e cola.</p>
+                  {checkout.pix_expires_at && (
+                    <p className="payment-pix-expiry"><Clock3 size={15} aria-hidden="true" /> Válido até {new Date(checkout.pix_expires_at).toLocaleString('pt-BR')}</p>
+                  )}
+                  {checkout.pix_qr_code_base64 && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      className="payment-pix-qr"
+                      src={`data:image/png;base64,${checkout.pix_qr_code_base64}`}
+                      alt="QR Code do Pix"
+                      width={220}
+                      height={220}
+                    />
+                  )}
+                  <label className="payment-pix-code">
+                    <span>Código Pix copia e cola</span>
+                    <textarea aria-label="Código Pix copia e cola" readOnly value={checkout.pix_qr_code} rows={4} />
+                  </label>
+                  <div className="payment-buttons">
+                    <button type="button" className="an-btn an-btn--moss" onClick={copyPix}>
+                      {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+                      {copied ? 'Copiado!' : 'Copiar código Pix'}
+                    </button>
+                  </div>
+                  <p className="payment-waiting" role="status"><LoaderCircle className="payment-spin" size={15} aria-hidden="true" /> Aguardando o pagamento. Esta tela atualiza sozinha quando o Pix for confirmado.</p>
+                </>
+              ) : (
+                <p className="payment-waiting" role="status"><LoaderCircle className="payment-spin" size={15} aria-hidden="true" /> Pagamento em análise. Aguarde, esta tela atualiza sozinha.</p>
+              )}
+            </section>
+          )}
+
+          {checkout.status === 'pending' && (
+            <section className="payment-card payment-form">
+              <header className="payment-form-head">
+                <h2>Forma de pagamento</h2>
+                <p className="payment-muted">Escolha Pix ou cartão de crédito (em até 12 vezes).</p>
+              </header>
+              {publicKey ? <Payment
+                key={publicKey}
+                initialization={initialization}
+                customization={customization}
+                onSubmit={onSubmit}
+                onError={() => setMessage('O formulário do Mercado Pago não carregou (conexão instável ou bloqueador de anúncios). Atualize a página e tente de novo.')}
+              /> : prepareError ? <p className="an-alert an-alert--error payment-notice payment-notice--error" role="alert">{prepareError}</p> : <p className="payment-waiting" role="status"><LoaderCircle className="payment-spin" size={15} aria-hidden="true" /> Preparando o pagamento…</p>}
+            </section>
+          )}
+
+          {open && (
+            <div className="payment-actions">
+              <div className="payment-buttons">
+                <button type="button" className="an-btn an-btn--secondary" onClick={() => void sync()}>
+                  <RefreshCw size={16} aria-hidden="true" /> Atualizar status
+                </button>
+                <button type="button" className="an-btn an-btn--danger payment-cancel" disabled={cancelling} aria-busy={cancelling || undefined} onClick={() => void cancelCheckout()}>
+                  <X size={16} aria-hidden="true" /> {cancelling ? 'Confirmando cancelamento…' : 'Cancelar esta compra'}
+                </button>
+              </div>
+              <p>Os itens estão reservados para esta compra. Para alterar produtos ou endereço, cancele antes de iniciar outra.</p>
+            </div>
+          )}
         </div>
+        {summary}
+      </div>
       )}
     </main>
     </div>
