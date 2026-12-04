@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { initMercadoPago, Payment } from '@mercadopago/sdk-react';
-import { ArrowLeft, Check, CheckCircle2, Clock3, Copy, LoaderCircle, LockKeyhole, Printer, RefreshCw, X } from '@/components/icons';
+import { ArrowLeft, Check, CheckCircle2, Clock3, Copy, LoaderCircle, LockKeyhole, Printer, RefreshCw, X, XCircle } from '@/components/icons';
+import { Dialog } from '@/components/ui/dialog';
 // Ajuste o caminho se o seu arquivo não estiver em lib/supabase.ts
 import { getSupabase } from '../../../lib/supabase';
 import { notifyCartChanged } from '@/components/marketplace-state';
@@ -66,6 +67,9 @@ export default function PagamentoPage() {
   }, [notice]);
   const [copied, setCopied] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  // Janela "Cancelar esta compra?" e o que a pessoa escolheu para o carrinho.
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cartOutcome, setCartOutcome] = useState<'kept' | 'removed' | null>(null);
   // Chave pública de quem recebe (a loja, no split; a Artenós, no modelo central).
   const [publicKey, setPublicKey] = useState<string | null>(null);
   const [prepareError, setPrepareError] = useState('');
@@ -297,8 +301,7 @@ export default function PagamentoPage() {
     }
   }
 
-  async function cancelCheckout() {
-    if (!window.confirm('Cancelar esta compra e liberar os produtos reservados?')) return;
+  async function cancelCheckout(keepInCart: boolean) {
     setCancelling(true);
     try {
       const { data } = await supabase.auth.getSession();
@@ -306,12 +309,21 @@ export default function PagamentoPage() {
       const response = await fetch('/api/checkout/cancel', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` },
-        body: JSON.stringify({ checkoutId }),
+        body: JSON.stringify({ checkoutId, keepInCart }),
       });
-      const result = (await response.json().catch(() => ({}))) as { error?: string };
+      const result = (await response.json().catch(() => ({}))) as { error?: string; keptInCart?: boolean; cartError?: boolean };
       if (!response.ok) throw new Error(result.error ?? 'Não conseguimos cancelar agora. Toque em Atualizar status e tente de novo.');
+      setCancelOpen(false);
+      setCartOutcome(result.keptInCart === false ? 'removed' : 'kept');
+      notifyCartChanged();
       await load();
+      if (result.cartError) {
+        setMessage('A compra foi cancelada e nada foi cobrado, mas não conseguimos tirar as peças do carrinho. Remova pelo carrinho, se quiser.', 'info');
+      } else {
+        setMessage('');
+      }
     } catch (error) {
+      setCancelOpen(false);
       setMessage(error instanceof Error ? error.message : 'Não conseguimos cancelar agora. Toque em Atualizar status e tente de novo.');
     } finally {
       setCancelling(false);
@@ -362,7 +374,7 @@ export default function PagamentoPage() {
       <header className="cart-heading">
         <div>
           <p className="store-eyebrow">Sua compra</p>
-          <h1>{approved ? 'Pagamento aprovado' : 'Pagamento'}</h1>
+          <h1>{approved ? 'Pagamento aprovado' : checkout?.status === 'cancelled' ? 'Compra cancelada' : 'Pagamento'}</h1>
         </div>
       </header>
       <ol className="cart-steps" aria-label="Etapas da compra">
@@ -409,14 +421,42 @@ export default function PagamentoPage() {
             </section>
           )}
 
-          {(checkout.status === 'cancelled' || checkout.status === 'refunded') && (
-            <section className="payment-card">
-              <h2>{checkout.status === 'refunded' ? 'Pagamento reembolsado' : 'Compra substituída'}</h2>
-              <p className="payment-muted">
-                {checkout.status === 'refunded' ? 'Este pagamento foi reembolsado.' : 'Esta compra foi substituída por outra.'}
+          {checkout.status === 'refunded' && (
+            <section className="payment-card payment-result">
+              <span className="payment-result-icon" aria-hidden="true"><CheckCircle2 size={28} /></span>
+              <h2>Pagamento reembolsado</h2>
+              <p className="payment-muted">O valor desta compra foi devolvido pelo Mercado Pago na mesma forma de pagamento.</p>
+              <div className="payment-buttons">
+                <Link className="an-btn an-btn--moss" href="/pedidos">Ver meus pedidos</Link>
+                <Link className="an-btn an-btn--secondary" href="/categorias">Continuar comprando</Link>
+              </div>
+            </section>
+          )}
+
+          {checkout.status === 'cancelled' && (
+            <section className="payment-card payment-result">
+              <span className="payment-result-icon is-cancelled" aria-hidden="true"><XCircle size={28} /></span>
+              <h2>Compra cancelada</h2>
+              <p className="payment-muted">Nada foi cobrado e as peças reservadas voltaram para o estoque da loja.</p>
+              <p className="payment-result-cart">
+                {cartOutcome === 'removed'
+                  ? 'As peças saíram do seu carrinho.'
+                  : cartOutcome === 'kept'
+                    ? 'As peças continuam no seu carrinho: ajuste o que precisar e pague de novo por lá.'
+                    : 'Se as peças ainda estiverem no seu carrinho, você pode pagar de novo por lá.'}
               </p>
               <div className="payment-buttons">
-                <Link className="an-btn an-btn--moss" href="/carrinho">Voltar ao carrinho</Link>
+                {cartOutcome === 'removed' ? (
+                  <>
+                    <Link className="an-btn an-btn--moss" href="/categorias">Continuar comprando</Link>
+                    <Link className="an-btn an-btn--secondary" href="/carrinho">Ver carrinho</Link>
+                  </>
+                ) : (
+                  <>
+                    <Link className="an-btn an-btn--moss" href="/carrinho">Voltar ao carrinho</Link>
+                    <Link className="an-btn an-btn--secondary" href="/categorias">Continuar comprando</Link>
+                  </>
+                )}
               </div>
             </section>
           )}
@@ -480,13 +520,36 @@ export default function PagamentoPage() {
                 <button type="button" className="an-btn an-btn--secondary" onClick={() => void sync()}>
                   <RefreshCw size={16} aria-hidden="true" /> Atualizar status
                 </button>
-                <button type="button" className="an-btn an-btn--danger payment-cancel" disabled={cancelling} aria-busy={cancelling || undefined} onClick={() => void cancelCheckout()}>
-                  <X size={16} aria-hidden="true" /> {cancelling ? 'Confirmando cancelamento…' : 'Cancelar esta compra'}
+                <button type="button" className="an-btn an-btn--danger payment-cancel" disabled={cancelling} onClick={() => setCancelOpen(true)}>
+                  <X size={16} aria-hidden="true" /> Cancelar esta compra
                 </button>
               </div>
-              <p>Os itens estão reservados para esta compra. Para alterar produtos ou endereço, cancele antes de iniciar outra.</p>
+              <p>As peças estão reservadas para esta compra. Para mudar produtos, endereço ou frete, cancele e escolha manter as peças no carrinho.</p>
             </div>
           )}
+          <Dialog open={cancelOpen} onClose={() => { if (!cancelling) setCancelOpen(false); }} labelledBy="cancelar-titulo" describedBy="cancelar-texto"
+            className="payment-cancel-dialog" closeLabel="Fechar">
+            <div className="payment-cancel-body">
+              <h2 id="cancelar-titulo">Cancelar esta compra?</h2>
+              <p id="cancelar-texto">
+                Nada será cobrado e as peças reservadas voltam para o estoque da loja.
+                {checkout.status === 'awaiting_payment' && checkout.pix_qr_code ? ' O código Pix gerado deixa de valer.' : ''}
+                {' '}O que fazer com as peças no seu carrinho?
+              </p>
+              <div className="payment-cancel-options">
+                <button type="button" className="an-btn an-btn--moss" disabled={cancelling} aria-busy={cancelling || undefined} onClick={() => void cancelCheckout(true)}>
+                  {cancelling ? <LoaderCircle className="payment-spin" size={16} aria-hidden="true" /> : null} Cancelar e manter no carrinho
+                </button>
+                <small>Para mudar endereço, frete ou quantidade e pagar de novo.</small>
+                <button type="button" className="an-btn an-btn--danger" disabled={cancelling} onClick={() => void cancelCheckout(false)}>
+                  Cancelar e tirar do carrinho
+                </button>
+                <button type="button" className="an-btn an-btn--ghost" disabled={cancelling} onClick={() => setCancelOpen(false)}>
+                  Voltar, não cancelar
+                </button>
+              </div>
+            </div>
+          </Dialog>
         </div>
         {summary}
       </div>

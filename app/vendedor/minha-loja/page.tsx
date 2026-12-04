@@ -722,8 +722,8 @@ export default function StorePanelPage() {
         </aside>
       </div>
 
-      <section className="store-product-summary">
-        <div className="store-product-summary-heading">
+      <section className="store-owner-summary">
+        <div className="store-owner-summary-heading">
           <div>
             <p className="seller-eyebrow">Vitrine da loja</p>
             <h2>Produtos atualizados recentemente</h2>

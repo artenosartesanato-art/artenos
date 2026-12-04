@@ -74,6 +74,44 @@
   max-width: none;
   margin: -16px;
 }
+/* Aviso do Pix ("limite diário de transferências"), dentro do formulário do Mercado
+   Pago: no estilo dos avisos da plataforma (.an-alert--info). Seletores pelo formato
+   do bloco (ícone + texto), sem depender só das classes geradas pelo Mercado Pago. */
+.payment-form #paymentBrick_container form > div:last-child:has(svg):has([class*="secondary-"]) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--an-line);
+  border-left: 4px solid var(--artenos-musgo);
+  border-radius: var(--an-r-md);
+  background: var(--artenos-perola);
+}
+.payment-form #paymentBrick_container form > div:last-child:has([class*="secondary-"]) svg {
+  display: block;
+  flex: none;
+}
+.payment-form #paymentBrick_container form > div:last-child:has([class*="secondary-"]) svg path {
+  fill: var(--artenos-musgo);
+}
+.payment-form #paymentBrick_container form > div:last-child:has(svg) > div:last-child {
+  margin: 0;
+}
+.payment-form #paymentBrick_container form > div:last-child:has(svg) p {
+  margin: 0;
+}
+.payment-form #paymentBrick_container form > div:last-child [class*="secondary-"] {
+  color: var(--an-text);
+  font-size: var(--an-fs-xs);
+  line-height: 1.5;
+}
+/* E-mail já preenchido: fundo branco como os demais campos (sem o azul do navegador). */
+.payment-form #paymentBrick_container input:-webkit-autofill,
+.payment-form #paymentBrick_container input[class*="autocomplete-"] {
+  -webkit-text-fill-color: var(--artenos-marrom);
+  box-shadow: 0 0 0 40px #fff inset;
+}
 .payment-buttons {
   display: flex;
   flex-wrap: wrap;
@@ -141,7 +179,8 @@
   resize: vertical;
 }
 
-/* Comprovante */
+/* Comprovante e resultado (cancelada / reembolsada) */
+.payment-result-icon,
 .payment-receipt-icon {
   display: inline-grid;
   place-items: center;
@@ -151,6 +190,19 @@
   border-radius: 50%;
   background: var(--an-sucesso-fundo);
   color: var(--artenos-musgo);
+}
+.payment-result-icon.is-cancelled {
+  background: var(--an-erro-fundo);
+  color: var(--an-erro);
+}
+.payment-result-cart {
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border-radius: var(--an-r-md);
+  background: var(--artenos-perola);
+  color: var(--an-text);
+  font-size: var(--an-fs-sm);
+  line-height: 1.5;
 }
 .payment-receipt-data {
   display: grid;
@@ -172,6 +224,38 @@
   margin: 0;
   font-weight: 650;
   text-align: right;
+}
+
+/* Janela "Cancelar esta compra?" (usa o Dialog da plataforma) */
+.payment-cancel-body {
+  display: grid;
+  gap: 12px;
+  padding: 28px;
+}
+.payment-cancel-body h2 {
+  margin: 0 40px 0 0;
+  font: 500 var(--an-fs-2xl) / 1.15 var(--font-display);
+}
+.payment-cancel-body p {
+  margin: 0;
+  color: var(--an-text-muted);
+  line-height: 1.6;
+}
+.payment-cancel-options {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+}
+.payment-cancel-options small {
+  margin: -2px 0 6px;
+  color: var(--an-text-muted);
+  font-size: var(--an-fs-xs);
+  text-align: center;
+}
+@media (max-width: 600px) {
+  .payment-cancel-body {
+    padding: 24px 18px;
+  }
 }
 
 /* Ações da compra em aberto */
