@@ -6,20 +6,49 @@ import { reconcilePayment } from "@/lib/payments";
 import { sameOrigin } from "@/lib/request-guard";
 
 export const runtime = "nodejs";
+
+type Admin = ReturnType<typeof getSupabaseAdmin>;
+
+// "Cancelar e tirar do carrinho": remove do carrinho só as peças desta compra
+// (mesma peça e mesma opção). Falhar aqui não desfaz o cancelamento.
+async function removeCheckoutItemsFromCart(admin: Admin, clientId: string, checkoutId: string) {
+  const { data: items, error } = await admin.from("checkout_items").select("product_id, variant_id").eq("checkout_id", checkoutId);
+  if (error) throw error;
+  for (const item of items ?? []) {
+    let query = admin.from("cart_items").delete().eq("client_id", clientId).eq("product_id", item.product_id);
+    query = item.variant_id ? query.eq("variant_id", item.variant_id) : query.is("variant_id", null);
+    const { error: deleteError } = await query;
+    if (deleteError) throw deleteError;
+  }
+}
+
+async function cancelled(admin: Admin, clientId: string, checkoutId: string, keepInCart: boolean) {
+  if (keepInCart) return NextResponse.json({ cancelled: true, keptInCart: true });
+  try {
+    await removeCheckoutItemsFromCart(admin, clientId, checkoutId);
+    return NextResponse.json({ cancelled: true, keptInCart: false });
+  } catch (cartError) {
+    console.error("[cancelar] compra cancelada, mas as peças não saíram do carrinho:", cartError);
+    return NextResponse.json({ cancelled: true, keptInCart: true, cartError: true });
+  }
+}
+
 export async function POST(request: Request) {
   // Só aceita chamadas da própria página (proteção contra CSRF).
   if (!sameOrigin(request)) return NextResponse.json({ error: "Origem não permitida." }, { status: 403 });
   try {
     const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ error: "Sua sessão terminou. Entre de novo na sua conta para cancelar a compra." }, { status: 401 });
-    const { checkoutId } = await request.json();
+    const { checkoutId, keepInCart: keepRaw } = await request.json();
+    // Padrão: as peças continuam no carrinho (como antes); a tela pergunta antes de cancelar.
+    const keepInCart = keepRaw !== false;
     if (typeof checkoutId !== "string" || !/^[0-9a-f-]{36}$/i.test(checkoutId))
       return NextResponse.json({ error: "Compra inválida." }, { status: 400 });
     const admin = getSupabaseAdmin();
     const { data: checkout } = await admin.from("checkouts").select("*").eq("id", checkoutId).single();
     if (!checkout || checkout.client_id !== user.id)
       return NextResponse.json({ error: "Esta compra não foi encontrada na sua conta. Confira se entrou com o mesmo e-mail usado no carrinho." }, { status: 404 });
-    if (checkout.status === "cancelled") return NextResponse.json({ cancelled: true });
+    if (checkout.status === "cancelled") return cancelled(admin, user.id, checkoutId, keepInCart);
     if (!["pending", "awaiting_payment"].includes(checkout.status))
       return NextResponse.json({ error: "Esta compra já foi paga, então não dá para cancelar por aqui. Peça o cancelamento em Pedidos." }, { status: 409 });
 
@@ -61,7 +90,7 @@ export async function POST(request: Request) {
       ? { p_checkout_id: checkoutId, p_provider_confirmed: true }
       : { p_checkout_id: checkoutId });
     if (error) throw error;
-    return NextResponse.json({ cancelled: true });
+    return cancelled(admin, user.id, checkoutId, keepInCart);
   } catch (error) {
     console.error("[cancelar] falha ao cancelar compra:", error);
     return NextResponse.json({ error: "Não conseguimos confirmar o cancelamento com o Mercado Pago agora. Toque em Atualizar status e tente de novo." }, { status: 409 });
