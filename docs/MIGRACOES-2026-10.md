@@ -154,3 +154,14 @@ where p.active
 order by menor_preco;
 ```
 - Teste local: `psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/preco_minimo_taxas.sql`.
+
+## Dezembro/2026 — correção do preço mínimo em peças com variações
+
+| Arquivo | O que faz |
+|---|---|
+| `supabase/migrations/20261205_corrige_preco_minimo_variacoes.sql` | Corrige a trava de `20261204` nas peças com variações: mudar o preço de uma opção dava erro (`record "new" has no field "active"`), a loja não conseguia salvar nem pausar pelo formulário e a compra falhava com "Não conseguimos abrir o pagamento". Agora a variação tem trava própria; a peça com variações só fica abaixo do mínimo se for o preço das próprias opções (venda de opção antiga não trava) e só volta para a vitrine com todas as opções no mínimo. Realinha o preço da peça com o menor preço das opções e pausa o que estiver à venda abaixo do mínimo. |
+
+- Rode **depois** de `20261204_preco_minimo_taxas.sql`. Pode ser repetida.
+- Depois de rodar, `supabase/validar_migracoes.sql` deve mostrar `OK` em `20261205`.
+- Peça pausada por preço: a loja abre em Catálogo, coloca **todas** as opções em R$ 4,61 ou mais e publica.
+- Teste local: `psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/preco_minimo_taxas.sql`.

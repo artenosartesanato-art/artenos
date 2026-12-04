@@ -532,7 +532,9 @@ export default function ProductCatalogPage() {
       const finalUrls = photos.map((photo) => urlById.get(photo.id)).filter((url): url is string => Boolean(url));
       const coverUrl = finalUrls[0] ?? null;
 
-      // 2) Dados principais da peça.
+      // 2) Dados principais da peça. Publicar fica para o fim (passo 3b), depois das
+      // variações: o banco confere o preço mínimo pelas opções já salvas.
+      const wasPublished = Boolean(editingId && products.find((item) => item.id === editingId)?.active);
       const values = {
         p_product_id: productId,
         p_name: form.name.trim(),
@@ -543,9 +545,9 @@ export default function ProductCatalogPage() {
         // Calculado no banco pelo estoque; enviado só por compatibilidade.
         p_ready_to_ship: stock > 0,
         p_image_url: coverUrl,
-        // Um produto novo nasce como rascunho para que os dados logísticos
-        // sejam persistidos antes de qualquer publicação na vitrine.
-        p_active: editingId ? form.active : false,
+        // Peça nova (ou pausada que vai voltar à vitrine) é salva como rascunho
+        // primeiro: frete, fotos e variações são gravados antes de publicar.
+        p_active: form.active && wasPublished,
       };
       const { error } = editingId
         ? await supabase.rpc("update_my_product", values)
@@ -588,7 +590,8 @@ export default function ProductCatalogPage() {
       });
       if (optionsError) throw optionsError;
 
-      if (!editingId && form.active) {
+      // 3b) Publica por último (peça nova ou que estava pausada).
+      if (form.active && !wasPublished) {
         const { error: publishError } = await supabase.rpc(
           "set_my_product_active",
           {

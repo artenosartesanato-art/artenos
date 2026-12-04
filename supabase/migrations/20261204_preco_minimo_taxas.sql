@@ -49,25 +49,49 @@ returns text language sql immutable set search_path = '' as $$
 $$;
 revoke all on function public.product_minimum_price_message(numeric) from public, anon, authenticated;
 
+-- Peça: confere ao criar, ao mudar o preço e ao voltar para a vitrine. Peça com
+-- variações tem o preço derivado das opções (o gatilho de sincronização grava o menor
+-- preço nela): esse valor passa mesmo se for de uma opção antiga abaixo do mínimo (a
+-- venda não trava), mas qualquer outro preço abaixo do mínimo é recusado, e a
+-- publicação confere o menor preço entre as opções.
 create or replace function public.product_minimum_price_guard()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare v_minimum numeric; v_variant_min numeric; v_publishing boolean; v_price_changed boolean;
+begin
+  if new.price is null then return new; end if;
+  v_publishing := new.active is true and (tg_op = 'INSERT' or old.active is not true);
+  v_price_changed := tg_op = 'INSERT' or new.price is distinct from old.price;
+  if not v_price_changed and not v_publishing then return new; end if;
+  select min(v.price) into v_variant_min from public.product_variants v where v.product_id = new.id;
+  v_minimum := public.product_minimum_price();
+  -- Preço gravado na peça: abaixo do mínimo só se for o menor preço das opções já
+  -- salvas (é a sincronização das variações; as opções têm a trava própria).
+  if v_price_changed and new.price < v_minimum
+     and (v_variant_min is null or new.price is distinct from v_variant_min) then
+    raise exception '%', public.product_minimum_price_message(v_minimum) using errcode = 'P0001';
+  end if;
+  -- Volta para a vitrine: confere o menor preço que a cliente pode pagar.
+  if v_publishing and coalesce(v_variant_min, new.price) < v_minimum then
+    raise exception '%', public.product_minimum_price_message(v_minimum) using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+revoke all on function public.product_minimum_price_guard() from public, anon, authenticated;
+
+-- Variação: confere ao criar e ao mudar o preço (estoque e vendas não são barrados).
+create or replace function public.product_variant_minimum_price_guard()
 returns trigger language plpgsql security definer set search_path = '' as $$
 declare v_minimum numeric;
 begin
   if new.price is null then return new; end if;
-  if tg_op = 'UPDATE' then
-    -- Só confere quando o preço muda ou quando uma peça pausada volta para a vitrine.
-    if new.price is not distinct from old.price
-       and not (tg_table_name = 'products' and new.active is true and old.active is not true) then
-      return new;
-    end if;
-  end if;
+  if tg_op = 'UPDATE' and new.price is not distinct from old.price then return new; end if;
   v_minimum := public.product_minimum_price();
   if new.price < v_minimum then
     raise exception '%', public.product_minimum_price_message(v_minimum) using errcode = 'P0001';
   end if;
   return new;
 end $$;
-revoke all on function public.product_minimum_price_guard() from public, anon, authenticated;
+revoke all on function public.product_variant_minimum_price_guard() from public, anon, authenticated;
 
 drop trigger if exists product_minimum_price_guard on public.products;
 create trigger product_minimum_price_guard before insert or update of price, active on public.products
@@ -75,7 +99,7 @@ create trigger product_minimum_price_guard before insert or update of price, act
 
 drop trigger if exists product_minimum_price_guard on public.product_variants;
 create trigger product_minimum_price_guard before insert or update of price on public.product_variants
-  for each row execute function public.product_minimum_price_guard();
+  for each row execute function public.product_variant_minimum_price_guard();
 
 -- Peças já à venda abaixo do mínimo: pausa (não apaga). Peça com variações conta o
 -- menor preço entre elas (products.price já guarda esse valor).
