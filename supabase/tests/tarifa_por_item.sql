@@ -15,9 +15,13 @@ values
 insert into public.admin_users(user_id, role) values ('00000000-0000-0000-0000-0000000001e3', 'owner');
 insert into public.artisan_store_settings(artisan_id, accepts_custom_orders) values ('00000000-0000-0000-0000-0000000001e1', true)
   on conflict do nothing;
+-- O chaveiro a R$ 3 simula uma peça antiga, de antes da trava de preço mínimo
+-- (20261204): a trava fica desligada só neste insert, dentro da transação do teste.
+alter table public.products disable trigger product_minimum_price_guard;
 insert into public.products(id, artisan_id, name, price, active, stock, description) values
   ('00000000-0000-0000-0000-0000000001f1','00000000-0000-0000-0000-0000000001e1','Vaso',50,true,5,'Vaso'),
   ('00000000-0000-0000-0000-0000000001f2','00000000-0000-0000-0000-0000000001e1','Chaveiro',3,true,5,'Chaveiro');
+alter table public.products enable trigger product_minimum_price_guard;
 update public.platform_pricing_settings
    set platform_fee_percent = 8, payment_fee_pix_percent = 0.99, payment_fee_card_percent = 4.98, item_fee_amount = 4
  where id = 1;

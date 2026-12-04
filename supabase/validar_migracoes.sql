@@ -322,6 +322,12 @@ checagens as (
                  and t.tgrelid in ('public.products'::regclass, 'public.product_variants'::regclass)) < 2
          then 'FALTA: rode migrations/20261204_preco_minimo_taxas.sql' else 'OK' end
   union all
+  select '20261205 corrige_preco_minimo_variacoes', 'trigger', 'trava das variações separada da trava da peça',
+    case when not exists (select 1 from pg_trigger t where t.tgname = 'product_minimum_price_guard' and not t.tgisinternal
+                            and t.tgrelid = 'public.product_variants'::regclass
+                            and t.tgfoid = 'public.product_variant_minimum_price_guard()'::regprocedure)
+         then 'FALTA: rode migrations/20261205_corrige_preco_minimo_variacoes.sql' else 'OK' end
+  union all
   -- Sobrecargas duplicadas deixam chamadas ambíguas (acontece ao rodar um script antigo depois de um novo).
   select 'ordem dos scripts', 'sobrecarga', p.proname,
     case when count(*) > 1 then 'ATENÇÃO: ' || count(*) || ' versões; rode de novo os scripts a partir do 06' else 'OK' end
