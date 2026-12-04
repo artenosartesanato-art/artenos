@@ -17,6 +17,8 @@ import '../payment.css';
 type Checkout = {
   id: string;
   integration_version: number | null;
+  // 'buy_now' = "Comprar agora" (só essa peça, sem passar pelo carrinho).
+  source?: 'cart' | 'buy_now' | null;
   status: 'pending' | 'awaiting_payment' | 'approved' | 'cancelled' | 'refunded';
   total_amount: number;
   mp_status: string | null;
@@ -87,7 +89,7 @@ export default function PagamentoPage() {
 
     const { data, error } = await supabase
       .from('checkouts')
-      .select('id, integration_version, status, total_amount, mp_status, mp_status_detail, payment_method, pix_qr_code, pix_qr_code_base64, paid_at, receipt_sent_at, created_at, pix_expires_at, shipping_snapshot')
+      .select('id, integration_version, source, status, total_amount, mp_status, mp_status_detail, payment_method, pix_qr_code, pix_qr_code_base64, paid_at, receipt_sent_at, created_at, pix_expires_at, shipping_snapshot')
       .eq('id', checkoutId)
       .maybeSingle();
 
@@ -366,11 +368,19 @@ export default function PagamentoPage() {
   );
   const approved = checkout?.status === 'approved';
   const open = checkout && ['pending', 'awaiting_payment'].includes(checkout.status);
+  // "Comprar agora" não usa o carrinho: a tela não fala dele nem mexe nele.
+  const buyNow = checkout?.source === 'buy_now';
 
   return (
     <div className="store-page payment-page">
     <main id="conteudo" tabIndex={-1} className="store-container cart-main payment-main">
-      <Link className="payment-back" href="/carrinho"><ArrowLeft size={16} aria-hidden="true" /> Voltar ao carrinho</Link>
+      {buyNow ? (
+        <Link className="payment-back" href={open ? '/comprar-agora' : '/categorias'}>
+          <ArrowLeft size={16} aria-hidden="true" /> {open ? 'Voltar à peça e entrega' : 'Continuar comprando'}
+        </Link>
+      ) : (
+        <Link className="payment-back" href="/carrinho"><ArrowLeft size={16} aria-hidden="true" /> Voltar ao carrinho</Link>
+      )}
       <header className="cart-heading">
         <div>
           <p className="store-eyebrow">Sua compra</p>
@@ -378,7 +388,7 @@ export default function PagamentoPage() {
         </div>
       </header>
       <ol className="cart-steps" aria-label="Etapas da compra">
-        <li className="is-done"><span><Check size={13} aria-hidden="true" /></span> Carrinho e entrega</li>
+        <li className="is-done"><span><Check size={13} aria-hidden="true" /></span> {buyNow ? 'Peça e entrega' : 'Carrinho e entrega'}</li>
         <li aria-current={approved ? undefined : 'step'} className={approved ? 'is-done' : undefined}>
           <span>{approved ? <Check size={13} aria-hidden="true" /> : 2}</span> Pagamento
         </li>
@@ -437,16 +447,27 @@ export default function PagamentoPage() {
             <section className="payment-card payment-result">
               <span className="payment-result-icon is-cancelled" aria-hidden="true"><XCircle size={28} /></span>
               <h2>Compra cancelada</h2>
-              <p className="payment-muted">Nada foi cobrado e as peças reservadas voltaram para o estoque da loja.</p>
+              <p className="payment-muted">
+                {buyNow
+                  ? 'Nada foi cobrado e a peça reservada voltou para o estoque da loja.'
+                  : 'Nada foi cobrado e as peças reservadas voltaram para o estoque da loja.'}
+              </p>
               <p className="payment-result-cart">
-                {cartOutcome === 'removed'
+                {buyNow
+                  ? 'Esta compra foi feita pelo Comprar agora, sem passar pelo carrinho, então seu carrinho continua como estava.'
+                  : cartOutcome === 'removed'
                   ? 'As peças saíram do seu carrinho.'
                   : cartOutcome === 'kept'
                     ? 'As peças continuam no seu carrinho: ajuste o que precisar e pague de novo por lá.'
                     : 'Se as peças ainda estiverem no seu carrinho, você pode pagar de novo por lá.'}
               </p>
               <div className="payment-buttons">
-                {cartOutcome === 'removed' ? (
+                {buyNow ? (
+                  <>
+                    <Link className="an-btn an-btn--moss" href="/categorias">Continuar comprando</Link>
+                    <Link className="an-btn an-btn--secondary" href="/comprar-agora">Comprar de novo</Link>
+                  </>
+                ) : cartOutcome === 'removed' ? (
                   <>
                     <Link className="an-btn an-btn--moss" href="/categorias">Continuar comprando</Link>
                     <Link className="an-btn an-btn--secondary" href="/carrinho">Ver carrinho</Link>
@@ -524,7 +545,11 @@ export default function PagamentoPage() {
                   <X size={16} aria-hidden="true" /> Cancelar esta compra
                 </button>
               </div>
-              <p>As peças estão reservadas para esta compra. Para mudar produtos, endereço ou frete, cancele e escolha manter as peças no carrinho.</p>
+              <p>
+                {buyNow
+                  ? 'A peça está reservada para esta compra. Para mudar a quantidade, o endereço ou o frete, cancele e compre de novo.'
+                  : 'As peças estão reservadas para esta compra. Para mudar produtos, endereço ou frete, cancele e escolha manter as peças no carrinho.'}
+              </p>
             </div>
           )}
           <Dialog open={cancelOpen} onClose={() => { if (!cancelling) setCancelOpen(false); }} labelledBy="cancelar-titulo" describedBy="cancelar-texto"
@@ -532,10 +557,22 @@ export default function PagamentoPage() {
             <div className="payment-cancel-body">
               <h2 id="cancelar-titulo">Cancelar esta compra?</h2>
               <p id="cancelar-texto">
-                Nada será cobrado e as peças reservadas voltam para o estoque da loja.
+                {buyNow
+                  ? 'Nada será cobrado e a peça reservada volta para o estoque da loja.'
+                  : 'Nada será cobrado e as peças reservadas voltam para o estoque da loja.'}
                 {checkout.status === 'awaiting_payment' && checkout.pix_qr_code ? ' O código Pix gerado deixa de valer.' : ''}
-                {' '}O que fazer com as peças no seu carrinho?
+                {buyNow ? ' Seu carrinho não muda.' : ' O que fazer com as peças no seu carrinho?'}
               </p>
+              {buyNow ? (
+              <div className="payment-cancel-options">
+                <button type="button" className="an-btn an-btn--danger" disabled={cancelling} aria-busy={cancelling || undefined} onClick={() => void cancelCheckout(true)}>
+                  {cancelling ? <LoaderCircle className="payment-spin" size={16} aria-hidden="true" /> : null} Sim, cancelar compra
+                </button>
+                <button type="button" className="an-btn an-btn--ghost" disabled={cancelling} onClick={() => setCancelOpen(false)}>
+                  Voltar, não cancelar
+                </button>
+              </div>
+              ) : (
               <div className="payment-cancel-options">
                 <button type="button" className="an-btn an-btn--moss" disabled={cancelling} aria-busy={cancelling || undefined} onClick={() => void cancelCheckout(true)}>
                   {cancelling ? <LoaderCircle className="payment-spin" size={16} aria-hidden="true" /> : null} Cancelar e manter no carrinho
@@ -548,6 +585,7 @@ export default function PagamentoPage() {
                   Voltar, não cancelar
                 </button>
               </div>
+              )}
             </div>
           </Dialog>
         </div>

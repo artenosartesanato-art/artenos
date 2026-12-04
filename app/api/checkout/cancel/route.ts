@@ -22,7 +22,10 @@ async function removeCheckoutItemsFromCart(admin: Admin, clientId: string, check
   }
 }
 
-async function cancelled(admin: Admin, clientId: string, checkoutId: string, keepInCart: boolean) {
+async function cancelled(admin: Admin, clientId: string, checkoutId: string, keepInCart: boolean, source: string | null) {
+  // "Comprar agora" não passa pelo carrinho: cancelar nunca mexe nele (a mesma peça
+  // pode estar no carrinho por escolha da pessoa).
+  if (source === "buy_now") return NextResponse.json({ cancelled: true, source: "buy_now" });
   if (keepInCart) return NextResponse.json({ cancelled: true, keptInCart: true });
   try {
     await removeCheckoutItemsFromCart(admin, clientId, checkoutId);
@@ -48,7 +51,7 @@ export async function POST(request: Request) {
     const { data: checkout } = await admin.from("checkouts").select("*").eq("id", checkoutId).single();
     if (!checkout || checkout.client_id !== user.id)
       return NextResponse.json({ error: "Esta compra não foi encontrada na sua conta. Confira se entrou com o mesmo e-mail usado no carrinho." }, { status: 404 });
-    if (checkout.status === "cancelled") return cancelled(admin, user.id, checkoutId, keepInCart);
+    if (checkout.status === "cancelled") return cancelled(admin, user.id, checkoutId, keepInCart, checkout.source ?? null);
     if (!["pending", "awaiting_payment"].includes(checkout.status))
       return NextResponse.json({ error: "Esta compra já foi paga, então não dá para cancelar por aqui. Peça o cancelamento em Pedidos." }, { status: 409 });
 
@@ -90,7 +93,7 @@ export async function POST(request: Request) {
       ? { p_checkout_id: checkoutId, p_provider_confirmed: true }
       : { p_checkout_id: checkoutId });
     if (error) throw error;
-    return cancelled(admin, user.id, checkoutId, keepInCart);
+    return cancelled(admin, user.id, checkoutId, keepInCart, checkout.source ?? null);
   } catch (error) {
     console.error("[cancelar] falha ao cancelar compra:", error);
     return NextResponse.json({ error: "Não conseguimos confirmar o cancelamento com o Mercado Pago agora. Toque em Atualizar status e tente de novo." }, { status: 409 });
