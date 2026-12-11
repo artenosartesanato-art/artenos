@@ -7,7 +7,7 @@ import { SoundToggle } from "@/components/sound-toggle";
 import { DeveloperCredit } from "@/components/developer-credit";
 import { Whatsapp } from "@/components/icons";
 import { messagesHref } from "@/lib/navigation";
-import { formatPhone, siteConfig } from "@/lib/site-config";
+import { formatPhone, siteConfig, whatsappLink } from "@/lib/site-config";
 import { openCookiePreferences } from "@/lib/cookie-consent";
 
 /** As props antigas continuam aceitas, mas o estado vem do MarketplaceProvider. */
@@ -64,7 +64,13 @@ export function CustomerFooter(_props: { userSignedIn?: boolean; authLoading?: b
           <button type="button" className="store-footer-link-button" onClick={openCookiePreferences}>Preferências de cookies</button>
           {siteConfig.supportEmail && <a href={`mailto:${siteConfig.supportEmail}`}>{siteConfig.supportEmail}</a>}
           {siteConfig.supportPhone && (
-            <a className="store-footer-phone" href={`tel:+55${siteConfig.supportPhone.replace(/\D/g, "").replace(/^55/, "")}`}>
+            <a
+              className="store-footer-phone"
+              href={whatsappLink("Olá! Vim pelo site da Artenós e gostaria de falar com vocês.") ?? `tel:+55${siteConfig.supportPhone.replace(/\D/g, "").replace(/^55/, "")}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Conversar no WhatsApp: ${formatPhone(siteConfig.supportPhone)} (abre em nova aba)`}
+            >
               <Whatsapp size={15} />
               {formatPhone(siteConfig.supportPhone)}
             </a>

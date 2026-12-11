@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getSupabaseAdmin, getUserFromRequest } from '../../../lib/supabase-admin';
 import { emailConfigured, escapeHtml, sendEmail } from '../../../lib/email';
 import { SUPPORT_TOPICS, validateSupport } from '../../../lib/support';
+import { siteConfig } from '../../../lib/site-config';
 import { clientIp, sameOrigin } from '../../../lib/request-guard';
 import { verifyTurnstile } from '../../../lib/turnstile';
 import { findBlockedTerm } from '../../../lib/moderation';
@@ -48,7 +49,7 @@ export async function POST(request: Request) {
     if (saveError || !saved) throw new Error(saveError?.message ?? 'Chamado não gravado.');
     const protocol = saved.protocol as string;
 
-    const inbox = process.env.SUPPORT_INBOX_EMAIL || process.env.NEXT_PUBLIC_SUPPORT_EMAIL;
+    const inbox = process.env.SUPPORT_INBOX_EMAIL || siteConfig.supportEmail;
     if (emailConfigured()) {
       const topic = SUPPORT_TOPICS[ticket.topic];
       const body = escapeHtml(ticket.message).replace(/\n/g, '<br>');

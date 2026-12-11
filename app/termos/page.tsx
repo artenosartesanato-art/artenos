@@ -11,8 +11,6 @@ export const metadata: Metadata = {
 
 // Texto dos Termos e Condições de Uso enviado pela Artenós.
 // Ao publicar uma nova versão, atualize aqui e a data em NEXT_PUBLIC_TERMS_UPDATED_AT.
-const ARTENOS_EMAIL = "artenos.artesanato@gmail.com";
-
 export default function TermsPage() {
   const c = siteConfig;
   const cnpj = c.companyCnpj || PENDING;
@@ -237,14 +235,14 @@ export default function TermsPage() {
       <section id="funcionamento">
         <h2>13. Limites de responsabilidade quanto ao funcionamento da Plataforma</h2>
         <p>13.1. Todos os esforços técnicos e tecnológicos serão empenhados para o desenvolvimento regular do funcionamento e disponibilização dos produtos ofertados em alcance, precisão e em expansão.</p>
-        <p>13.2. Havendo falhas de operação, os Usuários podem registrar as dificuldades técnicas por meio da <Link href="/ajuda">Central de Ajuda</Link> e ou através do e-mail <a href={`mailto:${ARTENOS_EMAIL}`}>{ARTENOS_EMAIL}</a>, devendo os administradores da Plataforma responder em até 2 dias úteis.</p>
+        <p>13.2. Havendo falhas de operação, os Usuários podem registrar as dificuldades técnicas por meio da <Link href="/ajuda">Central de Ajuda</Link> e ou através do e-mail <a href={`mailto:${c.supportEmail}`}>{c.supportEmail}</a>, devendo os administradores da Plataforma responder em até 2 dias úteis.</p>
         <p>13.3. A Plataforma Artenós, em conjunto com as instituições de pagamento, estará vigilante para detectar fraudes e para a adoção das medidas de segurança da informação.</p>
         <p>13.4. A Plataforma Artenós não será responsabilizada por atos de terceiros e compartilhamento de dados fora da plataforma.</p>
         <p>
           13.5. Nas hipóteses de falha no processamento dos pagamentos e, consequentemente, perda da venda, a Plataforma
           Artenós não será responsabilizada, exceto se a falha for exclusiva de suas operações tecnológicas não reparadas
           no prazo de 72 horas do momento de identificação e reporte da falha nos canais de comunicação:{" "}
-          <a href={`mailto:${ARTENOS_EMAIL}`}>{ARTENOS_EMAIL}</a>
+          <a href={`mailto:${c.supportEmail}`}>{c.supportEmail}</a>
           {phone ? <> e contato <a href={phoneHref}>{phone}</a></> : null}.
         </p>
       </section>
