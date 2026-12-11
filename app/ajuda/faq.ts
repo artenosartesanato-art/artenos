@@ -90,6 +90,14 @@ export const FAQ: FaqGroup[] = [
       { q: "Como recebo pelas vendas?", a: [
         "Cadastre sua chave Pix em Repasses. O valor de cada venda (já descontadas a tarifa e a taxa do meio de pagamento) aparece em Repasses com a data de liberação.",
       ] },
+      { q: "Como gero a etiqueta de envio pelo site?", a: [
+        "No painel da loja, em Envios e etiquetas, toque em “Conectar meu Melhor Envio”, entre (ou crie a conta, de graça) e autorize a Artenós. Depois coloque saldo na Carteira do Melhor Envio.",
+        "Em Vendas, no pedido pago, toque em “Gerar etiqueta”: confira endereço e bairro, meça e pese a caixa, escolha declaração de conteúdo ou nota fiscal, veja os valores e compre. O código de rastreio entra sozinho no pedido e o cliente é avisado.",
+        "Imprima o PDF (folha A4 ou impressora térmica 10×15 cm), cole na caixa e leve à agência. O passo a passo completo está em Envios e etiquetas.",
+      ] },
+      { q: "Posso enviar sem usar o Melhor Envio?", a: [
+        "Pode. Compre a etiqueta onde preferir e, em Vendas › Atualizar pedido, marque “A caminho” com a transportadora e o código de rastreio. A declaração de conteúdo do site também serve para o envio por fora.",
+      ] },
     ],
   },
 ];

@@ -1,0 +1,50 @@
+/* Declaração de conteúdo: tela e impressão em A4 (só a folha sai no papel). */
+.declaration-page { display: grid; gap: 16px; max-width: 900px; padding-bottom: 60px; }
+.declaration-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.declaration-toolbar a { display: inline-flex; align-items: center; gap: 6px; color: var(--artenos-musgo); font-weight: 700; }
+.declaration-toolbar .an-btn { display: inline-flex; align-items: center; gap: 6px; }
+.declaration-help { margin: 0; padding: 12px 14px; border-radius: 12px; background: #eef2e6; line-height: 1.5; font-size: 14px; }
+.declaration-sheet {
+  display: grid;
+  gap: 14px;
+  padding: 28px;
+  border: 1px solid #222;
+  background: #fff;
+  color: #111;
+  font: 13px/1.45 Arial, Helvetica, sans-serif;
+}
+.declaration-sheet header { text-align: center; border-bottom: 2px solid #111; padding-bottom: 8px; }
+.declaration-sheet h1 { margin: 0; font: 700 20px Arial, Helvetica, sans-serif; text-transform: uppercase; letter-spacing: 0.04em; }
+.declaration-sheet header p { margin: 4px 0 0; font-size: 12px; }
+.declaration-sheet h2 { margin: 0 0 6px; font: 700 13px Arial, Helvetica, sans-serif; text-transform: uppercase; background: #eee; padding: 4px 6px; }
+.declaration-parties { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.declaration-party dl { display: grid; gap: 4px; margin: 0; }
+.declaration-party dl > div { display: grid; grid-template-columns: 72px 1fr; gap: 6px; }
+.declaration-party dt { font-weight: 700; }
+.declaration-party dd { margin: 0; min-height: 18px; overflow-wrap: anywhere; }
+.declaration-party .declaration-row { display: grid; grid-template-columns: 2fr 0.7fr 1.3fr; gap: 6px; }
+.declaration-party .declaration-row > div { display: grid; gap: 2px; }
+.declaration-sheet table { width: 100%; border-collapse: collapse; }
+.declaration-sheet th, .declaration-sheet td { border: 1px solid #333; padding: 5px 6px; text-align: left; vertical-align: top; }
+.declaration-sheet th:first-child, .declaration-sheet td:first-child { width: 44px; text-align: center; }
+.declaration-sheet th:nth-child(3), .declaration-sheet td:nth-child(3) { width: 70px; text-align: center; }
+.declaration-sheet th:last-child, .declaration-sheet td:last-child { width: 120px; text-align: right; }
+.declaration-sheet tfoot td { font-weight: 700; }
+.declaration-sheet tfoot .declaration-label { text-align: right; width: auto; }
+.declaration-sheet tfoot .declaration-qty { text-align: center; }
+.declaration-text p, .declaration-sheet footer p { margin: 0 0 6px; text-align: justify; }
+.declaration-sheet footer { font-size: 11px; }
+.declaration-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 26px; }
+.declaration-sign > div { display: grid; gap: 4px; text-align: center; }
+.declaration-blank { display: inline-block; min-width: 140px; border-bottom: 1px solid #333; height: 16px; }
+.declaration-blank--wide { width: 100%; }
+@media (max-width: 700px) {
+  .declaration-parties, .declaration-sign { grid-template-columns: 1fr; }
+  .declaration-sheet { padding: 16px; }
+}
+@media print {
+  @page { size: A4; margin: 12mm; }
+  body * { visibility: hidden !important; }
+  .declaration-sheet, .declaration-sheet * { visibility: visible !important; }
+  .declaration-sheet { position: absolute; inset: 0 auto auto 0; width: 100%; border: 0; padding: 0; }
+}

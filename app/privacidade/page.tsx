@@ -175,9 +175,9 @@ export default function PrivacyPage() {
         <h2>6. Com quem compartilhamos</h2>
         <p><strong>Não vendemos dados pessoais.</strong> Compartilhamos somente o necessário com:</p>
         <ul>
-          <li><strong>A loja vendedora:</strong> nome, endereço de entrega, itens, observações e mensagens do pedido, para produzir, enviar e atender; quando houver emissão de nota fiscal, também o CPF ou CNPJ e o e-mail de quem comprou, exigidos na nota;</li>
+          <li><strong>A loja vendedora:</strong> nome, endereço de entrega, itens, observações e mensagens do pedido, para produzir, enviar e atender; quando houver emissão de nota fiscal, também o CPF ou CNPJ e o e-mail de quem comprou, exigidos na nota; na declaração de conteúdo dos envios sem nota, o CPF ou CNPJ de quem recebe, exigido pelos Correios;</li>
           <li><strong>Mercado Pago:</strong> dados da compra e do comprador para processar o pagamento (Pix ou cartão) e os repasses;</li>
-          <li><strong>Melhor Envio e transportadoras:</strong> CEPs de origem e destino, peso e medidas para calcular o frete e, no envio, os dados de entrega;</li>
+          <li><strong>Melhor Envio e transportadoras:</strong> CEPs de origem e destino, peso e medidas para calcular o frete e, quando a loja gera a etiqueta pelo site, nome, endereço, CPF, telefone e e-mail do destinatário, além das peças e valores do pedido, para emitir a etiqueta e a declaração de conteúdo;</li>
           <li><strong>ViaCEP:</strong> o CEP digitado, para preencher o endereço automaticamente;</li>
           <li><strong>Supabase:</strong> banco de dados, autenticação e armazenamento de imagens da plataforma;</li>
           <li><strong>Provedor de hospedagem</strong> da aplicação, que processa as páginas e os registros técnicos;</li>

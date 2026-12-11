@@ -1,0 +1,134 @@
+/* Janela "Gerar etiqueta" (components/shipping-label-dialog.tsx). Usa a base .sales-modal. */
+.label-modal { width: min(760px, 100%); }
+.label-modal p { line-height: 1.55; }
+.label-form { display: grid; gap: 14px; }
+.label-section {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--artenos-pessego);
+  border-radius: 12px;
+  background: #fffdfa;
+}
+.label-section > summary {
+  cursor: pointer;
+  color: var(--artenos-marrom);
+  font-weight: 750;
+  font-size: 13px;
+}
+.label-section legend {
+  padding: 0 6px;
+  color: var(--artenos-marrom);
+  font-weight: 750;
+  font-size: 13px;
+}
+.label-section small {
+  display: block;
+  margin-top: 8px;
+  color: var(--an-text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.label-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.label-grid--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.label-span-2 { grid-column: span 2; }
+.label-modal .label-grid label,
+.label-modal fieldset > label {
+  display: grid;
+  gap: 5px;
+  color: var(--artenos-marrom);
+  font-size: 11px;
+  font-weight: 700;
+}
+.label-modal fieldset > label { margin-top: 10px; }
+.label-modal input[aria-invalid="true"] { border-color: var(--an-erro, #a23b2a); }
+.label-modal .label-radio {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.label-modal .label-radio input,
+.label-modal .label-option input { width: auto; margin-top: 3px; }
+.label-paid { margin: 0 0 10px; font-size: 13px; }
+.label-options { display: grid; gap: 8px; margin-top: 12px; }
+.label-modal .label-option {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--artenos-pessego);
+  border-radius: 10px;
+  background: #fff;
+  font-size: 13px;
+  cursor: pointer;
+}
+.label-option.is-selected { border-color: var(--artenos-musgo); box-shadow: 0 0 0 1px var(--artenos-musgo); }
+.label-option span { display: grid; gap: 2px; }
+.label-option small { color: var(--an-text-muted); font-size: 11px; font-weight: 400; }
+.label-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+.label-actions--center { justify-content: center; }
+.label-actions .an-btn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.label-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--artenos-musgo);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.label-cancel {
+  margin-top: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--an-erro, #a23b2a);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.label-next { margin: 10px 0 0; padding-left: 20px; font-size: 13px; line-height: 1.55; }
+.label-done .an-alert { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 700px) {
+  .label-grid, .label-grid--4 { grid-template-columns: 1fr 1fr; }
+  .label-span-2 { grid-column: 1 / -1; }
+}
+
+/* Selo da etiqueta no card da venda */
+.sale-label-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #eef2e6;
+  color: var(--artenos-musgo);
+  font-size: 11px;
+  font-weight: 700;
+}
+.sale-label-badge.is-pending { background: var(--an-alerta-fundo, #fbf0d8); color: var(--an-alerta, #7a5500); }
+/* Links com cara de botão: o estilo global de <a> não pode escurecer o texto. */
+.label-actions a.an-btn--moss,
+.label-actions a.an-btn--moss:hover { color: #fff; }
+.label-actions a.an-btn--ghost { color: var(--artenos-marrom); }

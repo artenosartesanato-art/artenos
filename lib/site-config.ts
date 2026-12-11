@@ -21,7 +21,7 @@ export const siteConfig = {
   supportHours: env(process.env.NEXT_PUBLIC_SUPPORT_HOURS) || "segunda a sexta, das 9h às 18h (horário de Brasília)",
   dpoName: env(process.env.NEXT_PUBLIC_DPO_NAME) || "Grazielly Araújo",
   dpoEmail: env(process.env.NEXT_PUBLIC_DPO_EMAIL) || supportEmail,
-  privacyUpdatedAt: env(process.env.NEXT_PUBLIC_PRIVACY_UPDATED_AT) || "8 de dezembro de 2026",
+  privacyUpdatedAt: env(process.env.NEXT_PUBLIC_PRIVACY_UPDATED_AT) || "11 de dezembro de 2026",
   termsUpdatedAt: env(process.env.NEXT_PUBLIC_TERMS_UPDATED_AT) || "8 de dezembro de 2026",
 };
 

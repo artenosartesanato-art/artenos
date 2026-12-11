@@ -337,6 +337,11 @@ checagens as (
                             and table_name = 'seller_payment_accounts' and column_name = 'split_verified_at')
          then 'FALTA: rode migrations/20261211_recusas_mercado_pago.sql' else 'OK' end
   union all
+  select '20261211 etiquetas_melhor_envio', 'tabela', 'contas Melhor Envio das lojas e etiquetas',
+    case when to_regclass('public.seller_shipping_accounts') is null or to_regclass('public.shipping_labels') is null
+           or to_regprocedure('public.get_content_declaration(uuid)') is null
+         then 'FALTA: rode migrations/20261211_etiquetas_melhor_envio.sql' else 'OK' end
+  union all
   -- Sobrecargas duplicadas deixam chamadas ambíguas (acontece ao rodar um script antigo depois de um novo).
   select 'ordem dos scripts', 'sobrecarga', p.proname,
     case when count(*) > 1 then 'ATENÇÃO: ' || count(*) || ' versões; rode de novo os scripts a partir do 06' else 'OK' end

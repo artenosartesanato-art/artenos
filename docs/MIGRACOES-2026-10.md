@@ -175,3 +175,13 @@ order by menor_preco;
 - Rode **depois** de `20261118_split_devolucoes.sql`, **antes** de publicar o site. Pode ser repetida.
 - Depois de rodar, `supabase/validar_migracoes.sql` deve mostrar `OK` em `20261211`.
 - Detalhes em `docs/SPLIT-PAGAMENTOS.md`.
+
+## Dezembro/2026 — etiquetas de envio pelo Melhor Envio
+
+| Arquivo | O que faz |
+|---|---|
+| `supabase/migrations/20261211_etiquetas_melhor_envio.sql` | Cria `seller_shipping_accounts` (conta Melhor Envio de cada loja, tokens cifrados, só o servidor lê), `shipping_labels` (uma etiqueta ativa por pedido) e as funções `my_shipping_account_status`, `disconnect_my_shipping_account`, `my_shipping_labels` e `get_content_declaration` (declaração de conteúdo para imprimir). Não altera pedidos antigos. |
+
+- Rode **depois** de `20261205_corrige_preco_minimo_variacoes.sql`. Não depende de `20261211_recusas_mercado_pago.sql` (pode rodar antes ou depois). Pode ser repetida.
+- Depois de rodar, `supabase/validar_migracoes.sql` deve mostrar `OK` em `20261211 etiquetas_melhor_envio`.
+- Configuração do aplicativo no Melhor Envio e variáveis: [`docs/ETIQUETAS-MELHOR-ENVIO.md`](ETIQUETAS-MELHOR-ENVIO.md).
