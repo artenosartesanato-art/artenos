@@ -6,7 +6,8 @@ import { clientIp, sameOrigin } from '../../../../lib/request-guard';
 import { paymentAttemptAllowed } from '../../../../lib/payment-rate-limit';
 import { resolvePaymentRoute, type PaymentRoute } from '../../../../lib/checkout-mode';
 import { markSplitBlocked } from '../../../../lib/seller-accounts';
-import { describeProviderError } from '../../../../lib/payment-messages';
+import { describeProviderError, providerErrorDetail } from '../../../../lib/payment-messages';
+import { recordProviderError } from '../../../../lib/payment-errors';
 import { pickPayerEmail } from '../../../../lib/payment-payer';
 
 export const runtime = 'nodejs';
@@ -99,7 +100,7 @@ export async function POST(request: Request) {
 
   const [{ data: profile }, { data: items }] = await Promise.all([
     admin.from('profiles').select('full_name, document').eq('id', user.id).maybeSingle(),
-    admin.from('checkout_items').select('product_id, product_name, unit_price, quantity').eq('checkout_id', checkoutId),
+    admin.from('checkout_items').select('product_id, product_name, unit_price, quantity, artisan_id').eq('checkout_id', checkoutId),
   ]);
 
   const document = String(profile?.document ?? '').replace(/\D/g, '');
@@ -197,13 +198,33 @@ export async function POST(request: Request) {
         }
       }
       console.error('[pagamentos] Mercado Pago recusou a criação do pagamento:', error.status, described.code, JSON.stringify(error.body));
-      // A conta da loja não aceita a comissão: as próximas tentativas vão para a conta da Artenós
-      // (repasse por Pix) e a loja vê o aviso para reconectar em Meus repasses.
-      if (described.code === 'split_not_allowed' && route.mode === 'split' && route.checkout.collector_artisan_id) {
-        await markSplitBlocked(route.checkout.collector_artisan_id);
+      const detail = providerErrorDetail(error);
+      const collector = route.mode === 'split' ? route.checkout.collector_artisan_id : null;
+      let action: 'account_blocked' | 'checkout_central' | 'none' = 'none';
+      if (described.code === 'split_not_allowed' && collector) {
+        // A conta da loja não aceita a comissão: as próximas tentativas vão para a conta da Artenós
+        // (repasse por Pix) e a loja vê o aviso para reconectar em Meus repasses.
+        await markSplitBlocked(collector, route.checkout.collector_mp_user_id ?? null, `${detail.message} ${detail.cause}`.trim());
+        action = 'account_blocked';
+      } else if (described.code === 'split_fee_invalid' && collector) {
+        // Só o valor da comissão desta compra não foi aceito: ela passa para a conta da Artenós e a
+        // conta da loja continua recebendo direto nas próximas vendas.
+        const { error: refuseError } = await admin.from('checkouts')
+          .update({ split_refused_at: new Date().toISOString() }).eq('id', checkoutId);
+        if (refuseError) console.error('[pagamentos] não foi possível tirar a compra do split:', refuseError.message);
+        action = 'checkout_central';
       }
+      // O motivo original fica no banco (Administração → Repasses), porque os logs da Vercel somem.
+      await recordProviderError({
+        source: 'payment', checkout_id: checkoutId, artisan_id: route.checkout.collector_artisan_id ?? (items?.[0]?.artisan_id as string | undefined) ?? null,
+        payment_mode: route.mode, mp_user_id: route.mode === 'split' ? route.checkout.collector_mp_user_id ?? null : null,
+        payment_method: isPix ? 'pix' : paymentMethodId, http_status: error.status, code: described.code, action,
+        mp_message: detail.message, mp_cause: detail.cause,
+        transaction_amount: Number(checkout.total_amount), application_fee: route.mode === 'split' ? route.applicationFee : null,
+      });
+      const routeChanged = described.code === 'split_not_allowed' || described.code === 'split_fee_invalid';
       return NextResponse.json({
-        code: described.code === 'split_not_allowed' ? 'route_changed' : described.code,
+        code: routeChanged ? 'route_changed' : described.code,
         error: !creationDefinitelyRejected && described.code === 'pix_key_missing'
           ? 'O Pix ficou indisponível e não sabemos se a cobrança foi criada. Toque em Atualizar status antes de tentar outra forma de pagamento.'
           : described.message,

@@ -165,3 +165,13 @@ order by menor_preco;
 - Depois de rodar, `supabase/validar_migracoes.sql` deve mostrar `OK` em `20261205`.
 - Peça pausada por preço: a loja abre em Catálogo, coloca **todas** as opções em R$ 4,61 ou mais e publica.
 - Teste local: `psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/preco_minimo_taxas.sql`.
+
+## Dezembro/2026 — recusas do Mercado Pago no banco e teste da conta ao conectar
+
+| Arquivo | O que faz |
+|---|---|
+| `supabase/migrations/20261211_recusas_mercado_pago.sql` | Cria `payment_provider_errors` (motivo original de cada recusa do Mercado Pago, que antes só ia para o log da Vercel), a função `admin_list_payment_errors` (lista em *Administração → Repasses*), as colunas `split_blocked_mp_user_id`, `split_blocked_reason` e `split_verified_at` em `seller_payment_accounts` e `split_refused_at` em `checkouts` (compra cujo valor de comissão foi recusado vai para a conta central sem bloquear a loja). Atualiza `my_payment_account_status` para mostrar à loja quando a divisão foi testada. |
+
+- Rode **depois** de `20261118_split_devolucoes.sql`, **antes** de publicar o site. Pode ser repetida.
+- Depois de rodar, `supabase/validar_migracoes.sql` deve mostrar `OK` em `20261211`.
+- Detalhes em `docs/SPLIT-PAGAMENTOS.md`.

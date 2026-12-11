@@ -1,7 +1,9 @@
 import 'server-only';
 import { getSupabaseAdmin } from './supabase-admin';
 import { decryptToken, encryptToken } from './token-crypto';
-import { SPLIT_BLOCKED_PREFIX } from './payment-messages';
+import { feeRefusalKind, providerErrorDetail, SPLIT_BLOCKED_PREFIX } from './payment-messages';
+import { cancelPayment, createPayment, MpError } from './mercadopago';
+import { recordProviderError } from './payment-errors';
 
 export { newOAuthBinding, signOAuthState, verifyOAuthState } from './token-crypto';
 
@@ -52,10 +54,20 @@ export class PlatformAccountError extends Error {
   }
 }
 
-export async function markSplitBlocked(artisanId: string) {
-  const { error } = await getSupabaseAdmin().from('seller_payment_accounts')
-    .update({ last_error: SPLIT_BLOCKED_TEXT, updated_at: new Date().toISOString() })
+// Colunas da migração 20261211. Antes dela rodar, o site grava só o que já existia.
+const missingNewColumns = (message: string) =>
+  /split_verified_at|split_blocked_mp_user_id|split_blocked_reason|schema cache/i.test(message);
+
+// reason: texto original do Mercado Pago, para o admin ver depois (os logs da Vercel somem).
+export async function markSplitBlocked(artisanId: string, mpUserId: string | null, reason: string) {
+  const admin = getSupabaseAdmin();
+  const base = { last_error: SPLIT_BLOCKED_TEXT, updated_at: new Date().toISOString() };
+  let { error } = await admin.from('seller_payment_accounts')
+    .update({ ...base, split_blocked_mp_user_id: mpUserId, split_blocked_reason: reason.slice(0, 1000), split_verified_at: null })
     .eq('artisan_id', artisanId);
+  if (error && missingNewColumns(error.message)) {
+    ({ error } = await admin.from('seller_payment_accounts').update(base).eq('artisan_id', artisanId));
+  }
   if (error) console.error('[mercadopago] não foi possível marcar a conta sem split:', error.message);
 }
 
@@ -121,10 +133,17 @@ async function oauthToken(body: Record<string, string>) {
   return json as TokenResponse;
 }
 
+type SplitFields = {
+  split_verified_at?: string | null;
+  split_blocked_mp_user_id?: string | null;
+  split_blocked_reason?: string | null;
+};
+
 // keepError: na renovação automática, mantém o aviso de "comissão recusada" (só some quando a
-// loja conecta de novo, de propósito, com outra conta).
-async function saveTokens(artisanId: string, token: TokenResponse, keepError: string | null = null) {
-  const { error } = await getSupabaseAdmin().from('seller_payment_accounts').upsert({
+// loja conecta de novo e o teste da conta passa, ou conecta outra conta).
+// split: campos do teste da conta (ausentes na renovação, que não mexe neles).
+async function saveTokens(artisanId: string, token: TokenResponse, keepError: string | null = null, split: SplitFields = {}) {
+  const base = {
     artisan_id: artisanId,
     mp_user_id: String(token.user_id),
     public_key: token.public_key,
@@ -136,7 +155,12 @@ async function saveTokens(artisanId: string, token: TokenResponse, keepError: st
     last_error: keepError,
     connected_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
-  });
+  };
+  const table = () => getSupabaseAdmin().from('seller_payment_accounts');
+  let { error } = await table().upsert({ ...base, ...split });
+  if (error && Object.keys(split).length > 0 && missingNewColumns(error.message)) {
+    ({ error } = await table().upsert(base));
+  }
   if (error) {
     if (/seller_payment_accounts_mp_user_uidx|duplicate key/i.test(error.message)) {
       throw new Error('Esta conta do Mercado Pago já está conectada a outra loja.');
@@ -145,11 +169,89 @@ async function saveTokens(artisanId: string, token: TokenResponse, keepError: st
   }
 }
 
-export async function connectWithCode(artisanId: string, code: string) {
+// Teste da conta ao conectar: cria um Pix de R$ 1,00 com R$ 0,01 de comissão na conta da loja e
+// cancela na hora (ninguém paga). Assim a recusa da comissão aparece na conexão, e não na compra
+// de uma cliente. Desligue com MP_CONNECT_TEST=off.
+export type SplitProbe =
+  | { result: 'ok' }
+  | { result: 'refused'; detail: string }       // a conta não aceita comissão
+  | { result: 'inconclusive'; detail: string }; // não deu para testar (ex.: conta sem chave Pix)
+
+const PROBE_PAYER_EMAIL = () => process.env.MP_PROBE_PAYER_EMAIL?.trim() || 'teste-conexao@artenos.com.br';
+
+export async function probeSplit(accessToken: string, ctx: { artisanId: string; mpUserId: string }): Promise<SplitProbe> {
+  if ((process.env.MP_CONNECT_TEST ?? '').toLowerCase() === 'off') return { result: 'inconclusive', detail: 'teste desligado (MP_CONNECT_TEST=off)' };
+  try {
+    const payment = await createPayment({
+      transaction_amount: 1,
+      description: 'Teste de conexão Artenós (cancelado automaticamente)',
+      payment_method_id: 'pix',
+      external_reference: 'artenos-teste-conexao',
+      application_fee: 0.01,
+      payer: { email: PROBE_PAYER_EMAIL() },
+      metadata: { artenos_connection_test: true },
+    }, `artenos-teste-${ctx.artisanId}-${Date.now()}`, undefined, accessToken);
+    try {
+      await cancelPayment(payment.id, accessToken);
+    } catch (cancelError) {
+      console.error('[mercadopago] teste de conexão: não foi possível cancelar o Pix de teste', payment.id, cancelError);
+    }
+    return { result: 'ok' };
+  } catch (error) {
+    if (!(error instanceof MpError)) {
+      return { result: 'inconclusive', detail: error instanceof Error ? error.message : String(error) };
+    }
+    const detail = providerErrorDetail(error);
+    const text = `${detail.message} ${detail.cause}`.trim();
+    const refused = feeRefusalKind(text) === 'not_allowed';
+    await recordProviderError({
+      source: 'connection_test', artisan_id: ctx.artisanId, mp_user_id: ctx.mpUserId, payment_mode: 'split',
+      payment_method: 'pix', http_status: error.status, code: refused ? 'split_not_allowed' : 'connection_test_failed',
+      action: refused ? 'account_blocked' : 'none', mp_message: detail.message, mp_cause: detail.cause,
+      transaction_amount: 1, application_fee: 0.01,
+    });
+    return refused ? { result: 'refused', detail: text } : { result: 'inconclusive', detail: text };
+  }
+}
+
+// conectado: teste passou · conectado-sem-teste: não deu para testar · comissao-recusada: o
+// Mercado Pago recusou a comissão nesta conta · mesma-conta: a loja reconectou a conta que já
+// tinha sido recusada e o teste não confirmou que mudou algo.
+export type ConnectResult = 'conectado' | 'conectado-sem-teste' | 'comissao-recusada' | 'mesma-conta';
+
+export async function connectWithCode(artisanId: string, code: string): Promise<ConnectResult> {
   const token = await oauthToken({ grant_type: 'authorization_code', code, redirect_uri: oauthRedirectUri() });
   // A conta da Artenós não pode receber a própria comissão: o Mercado Pago recusaria todas as vendas.
   if (isPlatformAccount(token.user_id)) throw new PlatformAccountError();
-  await saveTokens(artisanId, token);
+  const mpUserId = String(token.user_id);
+  const { data: previous } = await getSupabaseAdmin().from('seller_payment_accounts')
+    .select('*').eq('artisan_id', artisanId).maybeSingle();
+  const before = previous as (AccountRow & { split_blocked_mp_user_id?: string | null; split_blocked_reason?: string | null }) | null;
+
+  const probe = await probeSplit(token.access_token, { artisanId, mpUserId });
+  if (probe.result === 'refused') {
+    await saveTokens(artisanId, token, SPLIT_BLOCKED_TEXT, {
+      split_verified_at: null, split_blocked_mp_user_id: mpUserId, split_blocked_reason: probe.detail.slice(0, 1000),
+    });
+    return 'comissao-recusada';
+  }
+  if (probe.result === 'ok') {
+    await saveTokens(artisanId, token, null, {
+      split_verified_at: new Date().toISOString(), split_blocked_mp_user_id: null, split_blocked_reason: null,
+    });
+    return 'conectado';
+  }
+  // Sem teste: se é a mesma conta que o Mercado Pago já recusou, o aviso continua.
+  if (before?.split_blocked_mp_user_id && before.split_blocked_mp_user_id === mpUserId) {
+    await saveTokens(artisanId, token, SPLIT_BLOCKED_TEXT, {
+      split_verified_at: null, split_blocked_mp_user_id: mpUserId, split_blocked_reason: before.split_blocked_reason ?? null,
+    });
+    return 'mesma-conta';
+  }
+  await saveTokens(artisanId, token, null, {
+    split_verified_at: null, split_blocked_mp_user_id: null, split_blocked_reason: null,
+  });
+  return 'conectado-sem-teste';
 }
 
 type AccountRow = {

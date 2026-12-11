@@ -14,6 +14,32 @@ type Payout = {
   pix_key_type: string | null; pix_key: string | null; order_codes: string | null; created_at: string;
 };
 
+type ProviderError = {
+  id: string; created_at: string; source: "payment" | "connection_test"; checkout_id: string | null;
+  order_codes: string | null; store_name: string | null; payment_mode: string | null; mp_user_id: string | null;
+  payment_method: string | null; http_status: number | null; code: string; action: string;
+  mp_message: string | null; mp_cause: string | null; transaction_amount: number | null; application_fee: number | null;
+};
+
+const ERROR_CODE: Record<string, string> = {
+  split_not_allowed: "Conta da loja não aceita comissão",
+  split_fee_invalid: "Valor da comissão não aceito",
+  connection_test_failed: "Teste da conta não concluído",
+  pix_key_missing: "Conta sem chave Pix",
+  card_token: "Dados do cartão expiraram",
+  same_account: "Quem paga é quem recebe",
+  payer_data: "Dados do comprador",
+  amount: "Valor não aceito",
+  receiver_access: "Autorização da conta expirou",
+  provider_unavailable: "Mercado Pago fora do ar",
+  unknown: "Outro motivo",
+};
+const ERROR_ACTION: Record<string, string> = {
+  account_blocked: "vendas da loja passaram para a conta da Artenós",
+  checkout_central: "só esta compra passou para a conta da Artenós",
+  none: "",
+};
+
 const money = (value: number | string) => Number(value).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const STATUS: Record<Payout["status"], string> = {
   pending: "A pagar", processing: "Em processamento", paid: "Pago", failed: "Falhou", cancelled: "Cancelado",
@@ -56,6 +82,23 @@ export default function AdminPayoutsPage() {
     toast.success("Repasse marcado como pago. A loja já vê em Meus repasses.");
     void load();
   }
+
+  const [errors, setErrors] = useState<ProviderError[] | null>(null);
+  const [errorsNote, setErrorsNote] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    void getSupabase().rpc("admin_list_payment_errors", { p_limit: 30 }).then(({ data, error: listError }) => {
+      if (!active) return;
+      if (listError) {
+        setErrorsNote(/PGRST202|Could not find the function/i.test(listError.message)
+          ? "Para ver as recusas, execute supabase/migrations/20261211_recusas_mercado_pago.sql."
+          : friendlyError(listError, "Não foi possível carregar as recusas."));
+        setErrors([]);
+      } else setErrors((data ?? []) as ProviderError[]);
+    });
+    return () => { active = false; };
+  }, []);
 
   const due = rows.filter((row) => row.status !== "paid" && row.status !== "cancelled");
   const dueTotal = due.reduce((sum, row) => sum + Math.round(Number(row.net_amount) * 100), 0) / 100;
@@ -109,6 +152,37 @@ export default function AdminPayoutsPage() {
           ))}
         </div>
       </LoadState>
+      <details className="adm-card adm-provider-errors">
+        <summary>
+          <b>Recusas do Mercado Pago</b> · {errors === null ? "carregando…" : `${errors.length} recente(s)`}
+        </summary>
+        <p className="adm-head-text">
+          Motivo original de cada cobrança recusada e de cada teste de conta ao conectar. Fica guardado aqui porque os
+          logs da Vercel somem em pouco tempo.
+        </p>
+        {errorsNote && <p className="an-alert an-alert--info">{errorsNote}</p>}
+        {errors && errors.length === 0 && !errorsNote && <p>Nenhuma recusa registrada.</p>}
+        {errors?.map((item) => (
+          <article key={item.id} className="adm-provider-error">
+            <h3>
+              {ERROR_CODE[item.code] ?? item.code} · {item.store_name ?? "loja não identificada"}
+            </h3>
+            <small>
+              {new Date(item.created_at).toLocaleString("pt-BR")} ·{" "}
+              {item.source === "connection_test" ? "teste ao conectar" : `compra ${item.order_codes ?? item.checkout_id?.slice(0, 8) ?? "—"}`}
+              {item.payment_mode && ` · ${item.payment_mode === "split" ? `split (conta ${item.mp_user_id ?? "?"})` : "conta central"}`}
+              {item.payment_method && ` · ${item.payment_method}`}
+              {item.transaction_amount !== null && ` · ${money(item.transaction_amount)}`}
+              {item.application_fee !== null && ` · comissão ${money(item.application_fee)}`}
+              {ERROR_ACTION[item.action] && ` · ${ERROR_ACTION[item.action]}`}
+            </small>
+            <code>
+              {item.http_status ? `HTTP ${item.http_status} · ` : ""}{item.mp_message ?? "sem mensagem"}
+              {item.mp_cause ? ` · ${item.mp_cause}` : ""}
+            </code>
+          </article>
+        ))}
+      </details>
     </div>
   );
 }
