@@ -1137,6 +1137,15 @@
 .store-footer-grid > div:not(:first-child) :is(a, button):hover {
   color: var(--artenos-perola);
 }
+/* Ícone do WhatsApp na cor do texto do rodapé, não no verde da marca. */
+.store-footer-grid > div:not(:first-child) a.store-footer-phone {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.store-footer-phone .bi {
+  flex: none;
+}
 .store-footer-sound {
   color: var(--artenos-perola);
 }

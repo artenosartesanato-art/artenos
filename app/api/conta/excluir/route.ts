@@ -3,6 +3,7 @@ import { auditIp, getSupabaseAdmin, getUserFromRequest } from '../../../../lib/s
 import { clientIp, sameOrigin } from '../../../../lib/request-guard';
 import { deletionRequestedEmail } from '../../../../lib/account-deletion';
 import { emailConfigured, sendEmail } from '../../../../lib/email';
+import { siteConfig } from '../../../../lib/site-config';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -48,7 +49,7 @@ export async function POST(request: Request) {
   if (emailConfigured() && user.email) {
     const { data: profile } = await admin.from('profiles').select('full_name').eq('id', user.id).maybeSingle();
     const firstName = String(profile?.full_name ?? '').trim().split(/\s+/)[0] ?? '';
-    const support = process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim() ?? '';
+    const support = siteConfig.supportEmail;
     await sendEmail({ to: user.email, ...deletionRequestedEmail(firstName, String(scheduledAt), support), replyTo: support || undefined })
       .catch((error) => console.error('[excluir-conta] e-mail:', error instanceof Error ? error.message : error));
   }
