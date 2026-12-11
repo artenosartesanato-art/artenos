@@ -30,8 +30,8 @@ export async function GET(request: Request) {
   if (!code || !artisanId) return back('expirado');
 
   try {
-    await connectWithCode(artisanId, code);
-    return back('conectado');
+    // Conecta e testa a divisão da comissão (veja probeSplit em lib/seller-accounts.ts).
+    return back(await connectWithCode(artisanId, code));
   } catch (error) {
     if (error instanceof PlatformAccountError) return back('conta-artenos');
     console.error('[mercadopago-oauth] falha ao conectar loja', artisanId, error);

@@ -11,10 +11,22 @@ type AccountStatus = {
   connected_at: string;
   expires_at: string | null;
   last_error: string | null;
+  split_verified_at?: string | null;
 };
 
 const RESULT: Record<string, { text: string; error?: boolean }> = {
-  conectado: { text: "Conta do Mercado Pago conectada. As próximas vendas caem direto na sua conta." },
+  conectado: { text: "Conta do Mercado Pago conectada e testada: o Mercado Pago aceitou separar a comissão. As próximas vendas caem direto na sua conta." },
+  "conectado-sem-teste": {
+    text: "Conta do Mercado Pago conectada. Não conseguimos testar a divisão agora (por exemplo, a conta ainda não tem chave Pix no Mercado Pago). Se o Mercado Pago recusar na primeira venda, nada é cobrado da cliente e a venda passa para a Artenós, com repasse por Pix.",
+  },
+  "comissao-recusada": {
+    text: "O Mercado Pago não aceita separar a comissão da Artenós nesta conta, então as vendas continuam caindo na Artenós e o repasse é feito por Pix. Confira se entrou com a conta da loja (e não com a da Artenós) e conecte de novo; se continuar, fale com a Artenós.",
+    error: true,
+  },
+  "mesma-conta": {
+    text: "Você conectou de novo a mesma conta que o Mercado Pago já tinha recusado, então as vendas continuam caindo na Artenós. Saia da conta no app ou site do Mercado Pago, entre com a conta da loja e conecte de novo.",
+    error: true,
+  },
   expirado: { text: "A autorização no Mercado Pago expirou ou foi cancelada antes de terminar. Toque em Conectar Mercado Pago de novo.", error: true },
   "em-uso": { text: "Esta conta do Mercado Pago já está ligada a outra loja da Artenós. Entre no Mercado Pago com a conta desta loja e conecte de novo.", error: true },
   "conta-artenos": {
@@ -101,6 +113,11 @@ export function MercadoPagoConnect() {
             {!splitBlocked &&
               "Em cada venda, o Mercado Pago separa a comissão da Artenós e o restante (peças + frete) cai direto na sua conta, sem esperar repasse."}
           </p>
+          {!splitBlocked && account!.split_verified_at && (
+            <p className="mp-connect__verified">
+              Divisão da comissão testada em {new Date(account!.split_verified_at).toLocaleDateString("pt-BR")}.
+            </p>
+          )}
           {account!.last_error && <p className="an-alert an-alert--error" role="alert">Atenção: {account!.last_error}</p>}
           <button type="button" className="an-btn an-btn--ghost" disabled={busy} onClick={() => void disconnect()}>
             {splitBlocked ? "Desconectar para conectar de novo" : "Desconectar"}

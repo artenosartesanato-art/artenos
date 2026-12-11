@@ -62,3 +62,20 @@ export function chargesByStore(items: SplitItem[], shipping: SplitShipping[], fe
     };
   });
 }
+
+// Parte do valor reservada para a taxa do Mercado Pago (Pix ~1%, cartão ~5% e mais em parcelas).
+export const SPLIT_GATEWAY_RESERVE_PERCENT = 10;
+export const SPLIT_GATEWAY_RESERVE_MIN = 1;
+
+/**
+ * A comissão cabe no split? O Mercado Pago tira a taxa dele E a comissão do valor pago; se as duas
+ * passam do total, ele recusa a cobrança. Peças baratas sem frete (ex.: R$ 4,61 com R$ 4,37 de
+ * comissão) caem aqui: a compra vai para a conta da Artenós e o repasse sai por Pix.
+ */
+export function splitFeeFits(total: number, fee: number) {
+  const totalCents = cents(total);
+  const feeCents = cents(fee);
+  if (feeCents <= 0) return totalCents > 0;
+  const reserve = Math.max(cents(SPLIT_GATEWAY_RESERVE_MIN), Math.ceil(totalCents * SPLIT_GATEWAY_RESERVE_PERCENT / 100));
+  return feeCents + reserve <= totalCents;
+}

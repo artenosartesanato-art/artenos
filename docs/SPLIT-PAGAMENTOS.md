@@ -45,6 +45,40 @@ cobrado. A partir de dezembro/2026 o site trata sozinho:
 `MP_CENTRAL_USER_ID` (opcional) identifica a conta da Artenós; sem ela, o número vem do
 final do `MP_ACCESS_TOKEN`.
 
+**Desde 11/12/2026** (migração `20261211_recusas_mercado_pago.sql`):
+
+- **Motivo guardado no banco.** Cada recusa do Mercado Pago (cobrança ou teste de conexão)
+  fica em `payment_provider_errors`, com a mensagem original. Veja em *Administração →
+  Repasses → Recusas do Mercado Pago*. Antes o motivo só ia para o log da Vercel, que no
+  plano gratuito some em pouco tempo.
+- **Dois tipos de recusa da comissão:**
+  - *a conta não aceita comissão* ("You cannot use application_fee with this payment"):
+    a loja fica marcada e todas as vendas dela vão para a conta central até reconectar;
+  - *o valor da comissão não foi aceito*: só aquela compra vai para a conta central
+    (`checkouts.split_refused_at`); a loja continua no split.
+- **Comissão que não cabe no valor pago.** Antes de cobrar, o site reserva 10% do total
+  (mínimo R$ 1,00) para a taxa do Mercado Pago. Se a comissão não cabe (ex.: peça de R$ 4,61
+  sem frete, comissão de R$ 4,37), a compra vai para a conta central, sem tentar o split.
+- **Teste ao conectar.** Ao conectar, o site cria na conta da loja um Pix de R$ 1,00 com
+  R$ 0,01 de comissão e cancela na hora (ninguém paga). Resultados em *Meus repasses*:
+  `?mp=conectado` (testada), `?mp=conectado-sem-teste` (não deu para testar, ex.: conta sem
+  chave Pix), `?mp=comissao-recusada` (o Mercado Pago recusou: vendas continuam na Artenós).
+  Desligue com `MP_CONNECT_TEST=off`.
+- **Mesma conta de novo.** Se a loja reconectar a conta que já tinha sido recusada e o teste
+  não confirmar que mudou algo, o aviso continua (`?mp=mesma-conta`).
+
+### O que fazer quando aparece "O Mercado Pago não aceitou dividir a comissão"
+
+1. Abra *Administração → Repasses → Recusas do Mercado Pago* e leia a mensagem original.
+2. Confira de quem é o ID da conta (aparece na recusa e em *Meus repasses*). Se for a conta da
+   Artenós ou a conta onde a aplicação foi criada em *Suas integrações*: a loja precisa **sair**
+   do app ou site do Mercado Pago, entrar com a conta da loja e conectar de novo.
+3. Se o teste recusar **qualquer** conta de loja, o problema é a aplicação da Artenós: confira
+   no painel do Mercado Pago se ela está habilitada para marketplace/split. Se não estiver,
+   crie uma aplicação nesse modelo, troque `MP_CLIENT_ID`/`MP_CLIENT_SECRET` e peça às lojas
+   para conectarem de novo.
+4. Enquanto isso nada se perde: as vendas caem na conta central e o repasse sai por Pix.
+
 ## Configuração (uma vez)
 
 1. **Mercado Pago → Suas integrações → sua aplicação** (a mesma das chaves atuais):
@@ -62,7 +96,8 @@ final do `MP_ACCESS_TOKEN`.
 
    **Não troque `MP_TOKEN_ENCRYPTION_KEY` depois que lojas conectarem**: os tokens
    salvos deixariam de abrir e todas precisariam conectar de novo.
-3. Rode a migração `20261118_split_devolucoes.sql` no SQL Editor (depois da `20261117`).
+3. Rode a migração `20261118_split_devolucoes.sql` no SQL Editor (depois da `20261117`) e,
+   depois, `20261211_recusas_mercado_pago.sql`.
 4. Redeploy. Os tokens das lojas são renovados pelo agendamento diário
    `/api/cron/manutencao` (já está no `vercel.json`).
 
@@ -100,6 +135,7 @@ Edge Functions → Secrets, crie `SHIPPING_TEST_EMAILS` com o seu e-mail de clie
 ## Arquivos
 
 - `supabase/migrations/20261118_split_devolucoes.sql` e `supabase/tests/split_devolucoes.sql`
+- `supabase/migrations/20261211_recusas_mercado_pago.sql`, `lib/payment-errors.ts` (recusas gravadas)
 - `lib/seller-accounts.ts`, `lib/token-crypto.ts` (OAuth e tokens cifrados), `lib/checkout-mode.ts` (split × central)
 - Rotas: `api/mercadopago/oauth/*`, `api/checkout/prepare`, `api/returns/refund`
 - Telas: carrinho, pagamento, `vendedor/repasses`, `vendedor/vendas`, `pedidos`,

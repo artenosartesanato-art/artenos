@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applicationFee, chargesByStore } from "../../lib/payment-split.ts";
+import { applicationFee, chargesByStore, splitFeeFits } from "../../lib/payment-split.ts";
 
 test("comissão da Artenós só sobre as peças, arredondada ao centavo", () => {
   assert.equal(applicationFee(96.53, 8), 7.72);
@@ -34,4 +34,19 @@ test("tarifa por item entra na comissão, limitada ao valor das peças", () => {
     [{ artisan_id: "loja-a", amount: 15 }], 8, 4);
   assert.equal(charge.applicationFee, 20.24);
   assert.equal(charge.total, 118);
+});
+
+test("comissão só vai no split quando sobra espaço para a taxa do Mercado Pago", () => {
+  // Exemplo do docs/SPLIT-PAGAMENTOS.md: R$ 120 com R$ 12 de comissão.
+  assert.equal(splitFeeFits(120, 12), true);
+  // Peça no preço mínimo (R$ 4,61) sem frete: comissão de R$ 4,37 não cabe.
+  assert.equal(splitFeeFits(4.61, 4.37), false);
+  // Comissão igual ao total nunca cabe.
+  assert.equal(splitFeeFits(10, 10), false);
+  // Reserva mínima de R$ 1,00 e 10% do total.
+  assert.equal(splitFeeFits(10, 9), true);
+  assert.equal(splitFeeFits(10, 9.01), false);
+  assert.equal(splitFeeFits(100, 90), true);
+  assert.equal(splitFeeFits(100, 90.01), false);
+  assert.equal(splitFeeFits(50, 0), true);
 });

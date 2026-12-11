@@ -49,6 +49,7 @@ export function pendingMessage(statusDetail: string | null | undefined) {
 
 export type PaymentErrorCode =
   | 'split_not_allowed'   // a conta da loja não aceita a comissão: o recebimento muda para a Artenós
+  | 'split_fee_invalid'   // o VALOR da comissão não foi aceito nesta compra: só ela vai para a Artenós
   | 'pix_key_missing'     // a conta que recebe não tem chave Pix
   | 'card_token'          // dados do cartão expiraram ou não valem para quem recebe
   | 'same_account'        // quem paga é a mesma conta que recebe
@@ -71,13 +72,41 @@ function causeText(body: unknown) {
     .join(' ');
 }
 
+// Texto original da recusa (mensagem + causas), para gravar no banco e mostrar ao admin.
+export function providerErrorDetail(error: ProviderError) {
+  return { message: (error.message ?? '').slice(0, 500), cause: causeText(error.body).trim().slice(0, 1000) };
+}
+
+// Recusa que fala da comissão (application_fee):
+// - invalid_amount: o Mercado Pago não aceitou o VALOR (ex.: maior que o permitido). A conta da
+//   loja está certa; só esta compra passa para a conta da Artenós.
+// - not_allowed: a conta não pode receber com comissão ("You cannot use application_fee with this
+//   payment"): conta da própria Artenós, conta sem vínculo com a aplicação, aplicação sem
+//   permissão de marketplace. Todas as vendas da loja passam para a Artenós até reconectar.
+export type FeeRefusal = 'invalid_amount' | 'not_allowed';
+
+export function feeRefusalKind(text: string): FeeRefusal | null {
+  const raw = text.toLowerCase();
+  if (!/application_fee|marketplace_fee/.test(raw)) return null;
+  if (/greater|higher|bigger|exceed|lower|less than|smaller|must be|maximum|minimum|max_|min_|invalid (value|amount|format)|amount|positive|negative|decimal|number/.test(raw)) {
+    return 'invalid_amount';
+  }
+  return 'not_allowed';
+}
+
 // Traduz a recusa do Mercado Pago na criação do pagamento.
 export function describeProviderError(error: ProviderError, ctx: { isPix: boolean; reference: string }) {
   const raw = `${error.message} ${causeText(error.body)}`.toLowerCase();
   const ref = ` (ref. ${ctx.reference})`;
   const out = (code: PaymentErrorCode, message: string) => ({ code, message });
 
-  if (/application_fee|marketplace_fee/.test(raw)) {
+  const fee = feeRefusalKind(raw);
+  if (fee === 'invalid_amount') {
+    return out('split_fee_invalid',
+      'O Mercado Pago não aceitou a divisão do valor desta compra com a loja, por isso nada foi cobrado. ' +
+      'Já ajustamos o recebimento: escolha a forma de pagamento e toque em Pagar de novo.');
+  }
+  if (fee === 'not_allowed') {
     return out('split_not_allowed',
       'A conta do Mercado Pago desta loja não aceitou dividir o valor com a Artenós, por isso nada foi cobrado. ' +
       'Já ajustamos o recebimento: escolha a forma de pagamento e toque em Pagar de novo.');

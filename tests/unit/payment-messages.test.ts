@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { describeProviderError, pendingMessage, rejectionMessage } from "../../lib/payment-messages.ts";
+import { describeProviderError, feeRefusalKind, pendingMessage, providerErrorDetail, rejectionMessage } from "../../lib/payment-messages.ts";
 
 const ctx = { isPix: true, reference: "abcd1234" };
 const twoSentencesMax = (text: string) => text.split(/(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ])/).length <= 2;
@@ -10,6 +10,40 @@ test("comissão recusada pelo Mercado Pago vira troca de recebimento, em portugu
   assert.equal(result.code, "split_not_allowed");
   assert.match(result.message, /nada foi cobrado/);
   assert.doesNotMatch(result.message, /application_fee|cannot/i);
+});
+
+test("valor da comissão recusado não bloqueia a conta da loja, só tira a compra do split", () => {
+  for (const message of [
+    "application_fee must be less than transaction_amount",
+    "Invalid application_fee: cannot be greater than the transaction amount",
+    "application_fee must be positive",
+  ]) {
+    assert.equal(feeRefusalKind(message), "invalid_amount", message);
+    const result = describeProviderError({ status: 400, message }, ctx);
+    assert.equal(result.code, "split_fee_invalid", message);
+    assert.match(result.message, /nada foi cobrado/);
+    assert.doesNotMatch(result.message, /application_fee/i);
+  }
+});
+
+test("conta que não aceita comissão é reconhecida também pela lista cause", () => {
+  assert.equal(feeRefusalKind("You cannot use application_fee with this payment."), "not_allowed");
+  assert.equal(feeRefusalKind("Unauthorized use of marketplace_fee"), "not_allowed");
+  assert.equal(feeRefusalKind("Invalid card_token_id"), null);
+  const result = describeProviderError({
+    status: 400, message: "bad_request",
+    body: { cause: [{ code: 4033, description: "You cannot use application_fee with this payment." }] },
+  }, ctx);
+  assert.equal(result.code, "split_not_allowed");
+});
+
+test("texto original da recusa é guardado com as causas", () => {
+  const detail = providerErrorDetail({
+    status: 400, message: "bad_request",
+    body: { cause: [{ code: 4033, description: "You cannot use application_fee with this payment." }] },
+  });
+  assert.equal(detail.message, "bad_request");
+  assert.match(detail.cause, /4033 You cannot use application_fee/);
 });
 
 test("Pix sem chave na conta que recebe", () => {

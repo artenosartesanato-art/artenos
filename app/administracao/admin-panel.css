@@ -1259,3 +1259,15 @@
   border-radius: var(--an-r-md);
   font: inherit;
 }
+
+/* Repasses → Recusas do Mercado Pago */
+.adm-provider-errors { margin-top: 24px; }
+.adm-provider-errors > summary { cursor: pointer; font-size: var(--an-fs-sm); }
+.adm-provider-errors > .adm-head-text { margin: 12px 0; }
+.adm-provider-error { padding: 12px 0; border-top: 1px solid var(--an-line); overflow-wrap: anywhere; }
+.adm-provider-error h3 { margin: 0 0 4px; font-size: var(--an-fs-sm); font-weight: 800; }
+.adm-provider-error small { display: block; color: var(--an-text-muted); font-size: var(--an-fs-xs); }
+.adm-provider-error code {
+  display: block; margin-top: 6px; padding: 8px 10px; border-radius: 8px;
+  background: var(--an-surface-soft); font-size: var(--an-fs-xs); white-space: pre-wrap;
+}
