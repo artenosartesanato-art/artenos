@@ -1,24 +1,26 @@
 // Dados institucionais e de contato da Artenós, num lugar só. Vêm de variáveis
 // de ambiente públicas (NEXT_PUBLIC_*) porque aparecem nas páginas; enquanto
 // não forem preenchidas, as páginas mostram um aviso no lugar do dado.
-// CNPJ, telefone e e-mail já definidos têm valor padrão aqui (a variável, se preenchida, prevalece).
+// CNPJ, telefone, e-mail e encarregado (DPO) já definidos têm valor padrão aqui (a variável, se preenchida, prevalece).
 
 const env = (value: string | undefined) => (value ?? "").trim();
 const digits = (value: string) => value.replace(/\D/g, "");
 
 export const PENDING = "a definir";
 
+const supportEmail = env(process.env.NEXT_PUBLIC_SUPPORT_EMAIL) || "artenos.artesanato@gmail.com";
+
 export const siteConfig = {
   companyName: env(process.env.NEXT_PUBLIC_COMPANY_NAME) || "Artenós",
   companyLegalName: env(process.env.NEXT_PUBLIC_COMPANY_LEGAL_NAME) || "Grazielly Araújo Mendes Oliveira",
   companyCnpj: env(process.env.NEXT_PUBLIC_COMPANY_CNPJ) || "70.263.461/0001-32",
   companyAddress: env(process.env.NEXT_PUBLIC_COMPANY_ADDRESS),
-  supportEmail: env(process.env.NEXT_PUBLIC_SUPPORT_EMAIL) || "artenos.artesanato@gmail.com",
+  supportEmail,
   supportPhone: env(process.env.NEXT_PUBLIC_SUPPORT_PHONE) || "11925150088",
   supportWhatsapp: digits(env(process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP) || "11925150088"),
   supportHours: env(process.env.NEXT_PUBLIC_SUPPORT_HOURS) || "segunda a sexta, das 9h às 18h (horário de Brasília)",
-  dpoName: env(process.env.NEXT_PUBLIC_DPO_NAME),
-  dpoEmail: env(process.env.NEXT_PUBLIC_DPO_EMAIL),
+  dpoName: env(process.env.NEXT_PUBLIC_DPO_NAME) || "Grazielly Araújo",
+  dpoEmail: env(process.env.NEXT_PUBLIC_DPO_EMAIL) || supportEmail,
   privacyUpdatedAt: env(process.env.NEXT_PUBLIC_PRIVACY_UPDATED_AT) || "8 de dezembro de 2026",
   termsUpdatedAt: env(process.env.NEXT_PUBLIC_TERMS_UPDATED_AT) || "8 de dezembro de 2026",
 };
