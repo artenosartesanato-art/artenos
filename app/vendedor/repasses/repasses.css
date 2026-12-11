@@ -17,3 +17,4 @@
 .seller-payouts section { background: var(--an-surface); border: 0; box-shadow: var(--an-shadow-sm); }
 .seller-payouts .mp-connect p { line-height: 1.6; margin: 0 0 14px; }
 .seller-payouts .mp-connect .an-btn--ghost { background: transparent; color: var(--artenos-marrom); border: 1px solid #cab8a8; }
+.seller-payouts .mp-connect .mp-connect__verified { color: var(--artenos-musgo); font-weight: 600; font-size: .95rem; }

@@ -328,6 +328,15 @@ checagens as (
                             and t.tgfoid = 'public.product_variant_minimum_price_guard()'::regprocedure)
          then 'FALTA: rode migrations/20261205_corrige_preco_minimo_variacoes.sql' else 'OK' end
   union all
+  select '20261211 recusas_mercado_pago', 'tabela', 'recusas do Mercado Pago gravadas e teste da conta ao conectar',
+    case when to_regclass('public.payment_provider_errors') is null
+           or to_regprocedure('public.admin_list_payment_errors(integer)') is null
+           or not exists (select 1 from information_schema.columns where table_schema = 'public'
+                            and table_name = 'checkouts' and column_name = 'split_refused_at')
+           or not exists (select 1 from information_schema.columns where table_schema = 'public'
+                            and table_name = 'seller_payment_accounts' and column_name = 'split_verified_at')
+         then 'FALTA: rode migrations/20261211_recusas_mercado_pago.sql' else 'OK' end
+  union all
   select '20261211 etiquetas_melhor_envio', 'tabela', 'contas Melhor Envio das lojas e etiquetas',
     case when to_regclass('public.seller_shipping_accounts') is null or to_regclass('public.shipping_labels') is null
            or to_regprocedure('public.get_content_declaration(uuid)') is null

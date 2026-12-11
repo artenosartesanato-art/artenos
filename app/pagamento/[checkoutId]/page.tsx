@@ -75,6 +75,8 @@ export default function PagamentoPage() {
   // Chave pública de quem recebe (a loja, no split; a Artenós, no modelo central).
   const [publicKey, setPublicKey] = useState<string | null>(null);
   const [prepareError, setPrepareError] = useState('');
+  // Muda após um cartão recusado: o formulário abre limpo para a nova tentativa.
+  const [brickRound, setBrickRound] = useState(0);
   const syncing = useRef(false);
   const initializedKey = useRef<string | null>(null);
 
@@ -285,12 +287,29 @@ export default function PagamentoPage() {
       await load();
       if (result.status === 'rejected') {
         setMessage('Pagamento não aprovado. ' + rejectionMessage(result.statusDetail));
+        setBrickRound((round) => round + 1);
       } else if (pendingMessage(result.statusDetail)) {
         setMessage(pendingMessage(result.statusDetail), 'info');
       }
     },
     [supabase, checkoutId, load, publicKey, setMessage]
   );
+
+  // O <Payment> do Mercado Pago desmonta e recria o formulário sempre que muda a
+  // identidade de onSubmit/onError. Qualquer atualização desta tela (ex.: a
+  // conferência do status, que no celular termina depois de a pessoa já ter
+  // escolhido "Cartão") apagava os dados digitados e voltava à escolha Pix/cartão.
+  // Por isso o Brick recebe funções fixas, que chamam a versão mais recente.
+  const onSubmitRef = useRef(onSubmit);
+  useEffect(() => { onSubmitRef.current = onSubmit; }, [onSubmit]);
+  const brickSubmit = useCallback((data: { formData: unknown }) => onSubmitRef.current(data), []);
+  const brickError = useCallback((error: { type?: string } | undefined) => {
+    console.error('Payment Brick:', error);
+    // Erros não críticos (ex.: consulta da bandeira) não impedem pagar: o próprio
+    // formulário mostra o aviso no campo. Só o erro crítico pede para atualizar.
+    if (error?.type !== 'critical') return;
+    setMessage('O formulário do Mercado Pago não carregou (conexão instável ou bloqueador de anúncios). Atualize a página e tente de novo.');
+  }, [setMessage]);
 
   async function copyPix() {
     if (!checkout?.pix_qr_code) return;
@@ -526,11 +545,11 @@ export default function PagamentoPage() {
                 <p className="payment-muted">Escolha Pix ou cartão de crédito (em até 12 vezes).</p>
               </header>
               {publicKey ? <Payment
-                key={publicKey}
+                key={`${publicKey}:${brickRound}`}
                 initialization={initialization}
                 customization={customization}
-                onSubmit={onSubmit}
-                onError={() => setMessage('O formulário do Mercado Pago não carregou (conexão instável ou bloqueador de anúncios). Atualize a página e tente de novo.')}
+                onSubmit={brickSubmit}
+                onError={brickError}
               /> : prepareError ? <p className="an-alert an-alert--error payment-notice payment-notice--error" role="alert">{prepareError}</p> : <p className="payment-waiting" role="status"><LoaderCircle className="payment-spin" size={15} aria-hidden="true" /> Preparando o pagamento…</p>}
             </section>
           )}

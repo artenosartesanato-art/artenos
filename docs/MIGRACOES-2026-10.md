@@ -166,12 +166,22 @@ order by menor_preco;
 - Peça pausada por preço: a loja abre em Catálogo, coloca **todas** as opções em R$ 4,61 ou mais e publica.
 - Teste local: `psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/preco_minimo_taxas.sql`.
 
+## Dezembro/2026 — recusas do Mercado Pago no banco e teste da conta ao conectar
+
+| Arquivo | O que faz |
+|---|---|
+| `supabase/migrations/20261211_recusas_mercado_pago.sql` | Cria `payment_provider_errors` (motivo original de cada recusa do Mercado Pago, que antes só ia para o log da Vercel), a função `admin_list_payment_errors` (lista em *Administração → Repasses*), as colunas `split_blocked_mp_user_id`, `split_blocked_reason` e `split_verified_at` em `seller_payment_accounts` e `split_refused_at` em `checkouts` (compra cujo valor de comissão foi recusado vai para a conta central sem bloquear a loja). Atualiza `my_payment_account_status` para mostrar à loja quando a divisão foi testada. |
+
+- Rode **depois** de `20261118_split_devolucoes.sql`, **antes** de publicar o site. Pode ser repetida.
+- Depois de rodar, `supabase/validar_migracoes.sql` deve mostrar `OK` em `20261211`.
+- Detalhes em `docs/SPLIT-PAGAMENTOS.md`.
+
 ## Dezembro/2026 — etiquetas de envio pelo Melhor Envio
 
 | Arquivo | O que faz |
 |---|---|
 | `supabase/migrations/20261211_etiquetas_melhor_envio.sql` | Cria `seller_shipping_accounts` (conta Melhor Envio de cada loja, tokens cifrados, só o servidor lê), `shipping_labels` (uma etiqueta ativa por pedido) e as funções `my_shipping_account_status`, `disconnect_my_shipping_account`, `my_shipping_labels` e `get_content_declaration` (declaração de conteúdo para imprimir). Não altera pedidos antigos. |
 
-- Rode **depois** de `20261205_corrige_preco_minimo_variacoes.sql`. Pode ser repetida.
-- Depois de rodar, `supabase/validar_migracoes.sql` deve mostrar `OK` em `20261211`.
+- Rode **depois** de `20261205_corrige_preco_minimo_variacoes.sql`. Não depende de `20261211_recusas_mercado_pago.sql` (pode rodar antes ou depois). Pode ser repetida.
+- Depois de rodar, `supabase/validar_migracoes.sql` deve mostrar `OK` em `20261211 etiquetas_melhor_envio`.
 - Configuração do aplicativo no Melhor Envio e variáveis: [`docs/ETIQUETAS-MELHOR-ENVIO.md`](ETIQUETAS-MELHOR-ENVIO.md).

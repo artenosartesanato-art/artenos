@@ -1,6 +1,7 @@
 import 'server-only';
 import { getSupabaseAdmin } from './supabase-admin';
 import { getActiveAccount, isPlatformAccount, splitEnabled, splitUsable } from './seller-accounts';
+import { splitFeeFits } from './payment-split';
 
 type CheckoutRow = {
   id: string;
@@ -10,6 +11,9 @@ type CheckoutRow = {
   collector_artisan_id: string | null;
   collector_mp_user_id?: string | null;
   application_fee: number | string | null;
+  total_amount?: number | string | null;
+  // O Mercado Pago não aceitou o valor da comissão nesta compra: ela fica na conta central.
+  split_refused_at?: string | null;
 };
 
 export type PaymentRoute =
@@ -22,6 +26,16 @@ const centralKey = () => process.env.NEXT_PUBLIC_MP_PUBLIC_KEY ?? '';
 // na conta central da Artenós. A decisão fica gravada na compra, para o formulário de cartão
 // (que usa a chave pública de quem recebe) e a cobrança combinarem. Depois que a cobrança
 // começa, ela não muda mais.
+// Comissão que não cabe no valor pago (peça barata, frete zero): o Mercado Pago recusaria a
+// cobrança. Essa compra vai para a conta central e a loja recebe por Pix; a conta dela continua
+// no split para as outras vendas.
+async function feeFitsSplit(row: CheckoutRow) {
+  if (row.total_amount === undefined || row.total_amount === null) return true;
+  const { data, error } = await getSupabaseAdmin().rpc('checkout_platform_fee', { p_checkout_id: row.id });
+  if (error) throw new Error(error.message);
+  return splitFeeFits(Number(row.total_amount), Number(data ?? 0));
+}
+
 export async function resolvePaymentRoute(checkout: CheckoutRow): Promise<PaymentRoute> {
   let row = checkout;
   // Split desligado: modo central sem gravar nada (funciona mesmo antes da migração 20261118).
@@ -36,13 +50,13 @@ export async function resolvePaymentRoute(checkout: CheckoutRow): Promise<Paymen
     let mode: 'central' | 'split' = 'central';
     let collector: string | null = null;
     let mpUserId: string | null = null;
-    if (splitEnabled()) {
+    if (splitEnabled() && !row.split_refused_at) {
       const { data: items } = await getSupabaseAdmin().from('checkout_items')
         .select('artisan_id').eq('checkout_id', row.id);
       const sellers = [...new Set((items ?? []).map((item) => item.artisan_id as string))];
       if (sellers.length === 1) {
         const account = await getActiveAccount(sellers[0]);
-        if (splitUsable(account)) {
+        if (splitUsable(account) && (await feeFitsSplit(row))) {
           mode = 'split';
           collector = account.artisanId;
           mpUserId = account.mpUserId;
