@@ -19,8 +19,8 @@ export const siteConfig = {
   supportHours: env(process.env.NEXT_PUBLIC_SUPPORT_HOURS) || "segunda a sexta, das 9h às 18h (horário de Brasília)",
   dpoName: env(process.env.NEXT_PUBLIC_DPO_NAME),
   dpoEmail: env(process.env.NEXT_PUBLIC_DPO_EMAIL),
-  privacyUpdatedAt: env(process.env.NEXT_PUBLIC_PRIVACY_UPDATED_AT) || "24 de novembro de 2026",
-  termsUpdatedAt: env(process.env.NEXT_PUBLIC_TERMS_UPDATED_AT) || "24 de novembro de 2026",
+  privacyUpdatedAt: env(process.env.NEXT_PUBLIC_PRIVACY_UPDATED_AT) || "8 de dezembro de 2026",
+  termsUpdatedAt: env(process.env.NEXT_PUBLIC_TERMS_UPDATED_AT) || "8 de dezembro de 2026",
 };
 
 /** Link do WhatsApp com mensagem inicial; null se o número não foi configurado. */

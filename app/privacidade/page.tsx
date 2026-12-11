@@ -9,14 +9,12 @@ export const metadata: Metadata = {
   description: "Como a Artenós coleta, usa, compartilha e protege dados pessoais, e como exercer seus direitos pela LGPD.",
 };
 
-// Texto alinhado ao que o sistema faz hoje (dados coletados, serviços usados,
-// prazos e ferramentas de direitos). Ao mudar uma prática, atualize aqui e a
-// data em NEXT_PUBLIC_PRIVACY_UPDATED_AT. Revisão jurídica obrigatória antes do lançamento.
+// Texto da Política de Privacidade enviado pela Artenós (versão 08.12.2026).
+// Ao publicar uma nova versão, atualize aqui e a data em NEXT_PUBLIC_PRIVACY_UPDATED_AT.
 export default function PrivacyPage() {
   const c = siteConfig;
   const legalName = c.companyLegalName || PENDING;
   const cnpj = c.companyCnpj || PENDING;
-  const contactEmail = c.dpoEmail || c.supportEmail;
   const phone = c.supportPhone ? formatPhone(c.supportPhone) : "";
   const phoneHref = `tel:+55${c.supportPhone.replace(/\D/g, "").replace(/^55/, "")}`;
   const wa = whatsappLink("Olá! Tenho uma dúvida sobre a Artenós:");
@@ -25,9 +23,6 @@ export default function PrivacyPage() {
       <p className="store-eyebrow">Seus dados na Artenós</p>
       <h1>Política de Privacidade</h1>
       <p className="privacy-updated">Última atualização: {c.privacyUpdatedAt}</p>
-      {!c.companyLegalName && (
-        <p className="privacy-notice" role="note">A razão social da empresa está sendo atualizada.</p>
-      )}
 
       <nav className="privacy-toc" aria-label="Seções">
         <ol>
@@ -51,32 +46,61 @@ export default function PrivacyPage() {
       <section id="controlador">
         <h2>1. Quem somos</h2>
         <p>
-          A Artenós é um marketplace de artesanato: lojas aprovadas publicam peças e compradores compram, favoritam,
-          avaliam e conversam com as lojas. A controladora dos dados tratados na plataforma é {legalName}, CNPJ {cnpj}
-          {c.companyAddress ? `, com sede em ${c.companyAddress}` : ""}.
+          A Artenós é um marketplace de artesanato, cujo objetivo é promover a aproximação entre lojistas, artesãos
+          autônomos e consumidor final, disponibilizando em sua plataforma digital produtos de terceiros.
         </p>
         <p>
-          Contato: {phone ? <>telefone <a href={phoneHref}>{phone}</a>{wa ? <> (também <a href={wa} target="_blank" rel="noopener noreferrer">WhatsApp</a>)</> : null}</> : null}
-          {phone && contactEmail ? ", " : null}
-          {contactEmail ? <>e-mail <a href={`mailto:${contactEmail}`}>{contactEmail}</a></> : null}
-          {phone || contactEmail ? " e " : null}<Link href="/ajuda">Central de Ajuda</Link> ({c.supportHours}).
+          A Artenós figura exclusivamente na intermediação. Não fabrica, não importa produtos, não recebe valores e não
+          tem loja física.
+        </p>
+        <p>No seu ambiente virtual operam as seguintes atividades:</p>
+        <p>
+          <strong>Cadastro de Usuários:</strong> Consumidor, Artesãos e ou Lojistas interessados nos serviços
+          disponibilizados na plataforma deverão fornecer os seguintes dados:
+        </p>
+        <ul>
+          <li><strong>Dados de identificação:</strong> nome completo, RG, CPF, CNPJ;</li>
+          <li><strong>Dados de localização:</strong> permitir a geolocalização, endereço comercial e ou domicílio residencial;</li>
+        </ul>
+        <p>
+          <strong>Oferta de produtos:</strong> Dados do ofertante, especificação dos produtos e, quando existente,
+          indicação do autor da obra disponibilizada;
         </p>
         <p>
-          Tratamos dados pessoais de acordo com a Lei Geral de Proteção de Dados (Lei 13.709/2018, “LGPD”) e o Marco
-          Civil da Internet (Lei 12.965/2014).
+          <strong>Intermediação dos pagamentos:</strong> Para a aquisição dos produtos no ambiente da Artenós e,
+          consequente repasse dos valores aos ofertantes, a Plataforma Artenós conta com a Instituição Financeira Mercado
+          Pago para recepcionar os pagamentos e distribuir os valores aos ofertantes dos produtos na Artenós. O
+          consumidor, ao optar pela compra dos produtos, deverá inserir os dados de seu cartão de crédito ou viabilizar o
+          pagamento via PIX. Os dados são direcionados à Plataforma Mercado Pago, não são armazenados na Plataforma
+          Artenós.
         </p>
       </section>
 
       <section id="papeis">
         <h2>2. Papéis da Artenós e das lojas</h2>
         <p>
-          <strong>A Artenós é controladora</strong> dos dados de contas, cadastro de lojas, pedidos, pagamentos,
-          mensagens, avaliações, navegação e atendimento na plataforma.
+          A Artenós, na qualidade de intermediadora do processo de venda, poderá assumir o papel de controladora dos
+          dados pessoais disponibilizados na Plataforma Artenós, estando autorizada ao seu respectivo tratamento, nos
+          termos do artigo 37 da Lei Geral de Proteção de Dados, principalmente nas transações envolvendo:
+        </p>
+        <ul>
+          <li>Identificação de Usuários;</li>
+          <li>Identificação do consumidor — adquirente dos produtos ofertados na Plataforma.</li>
+        </ul>
+        <p>
+          Tratando-se de dados indispensáveis para cadastro e operabilidade dos serviços oferecidos pela Plataforma
+          Artenós, caberá à Plataforma Artenós a recepção, o tratamento e o armazenamento dos dados inseridos por seus
+          titulares para o cumprimento de obrigações regulatórias e legais.
+        </p>
+        <p>
+          Os titulares, ao aceitarem os <Link href="/termos">Termos Gerais para Condição e Uso</Link> e os Termos que
+          compõem esta Política de Privacidade, realizam a adesão e autorizam os atos de recepção, tratamento e
+          armazenamento dos dados pessoais inseridos, informados por seus titulares.
         </p>
         <p>
           <strong>Cada loja é controladora</strong> dos dados que recebe para atender o seu pedido e trata nos próprios
-          canais e obrigações, como produzir e enviar a peça, emitir nota fiscal e cumprir a garantia. A loja só vê os
-          dados dos próprios pedidos e conversas.
+          canais e obrigações, como produzir e enviar a peça, emitir nota fiscal e cumprir a garantia. A loja devidamente
+          cadastrada apenas visualiza e acessa os dados dos próprios pedidos e conversas.
         </p>
       </section>
 
@@ -117,10 +141,12 @@ export default function PrivacyPage() {
       <section id="nao-guardamos">
         <h2>4. O que não guardamos</h2>
         <p>
-          <strong>Não recebemos nem guardamos o número completo do cartão, a validade ou o código de segurança.</strong>{" "}
-          Esses dados são digitados em campos do Mercado Pago e vão direto para ele. Guardamos apenas o identificador e
-          a situação do pagamento. Também não guardamos sua senha: ela é armazenada pelo serviço de autenticação na
-          forma de hash (bcrypt), que não permite recuperar a senha original.
+          <strong>Não recebemos nem guardamos o número completo do cartão utilizado para pagamento, a validade ou o código de segurança.</strong>
+        </p>
+        <p>
+          No ambiente da Artenós, fica armazenado o status do pagamento e códigos sobre sua operação para fins de
+          controle de estoque e operação técnica da intermediação e venda. Também não guardamos sua senha: ela é
+          armazenada pelo serviço de autenticação na forma de hash (bcrypt), que não permite recuperar a senha original.
         </p>
       </section>
 
@@ -132,13 +158,13 @@ export default function PrivacyPage() {
             <tbody>
               <tr><td>Criar e manter sua conta, entrar com segurança</td><td>Execução de contrato (inciso V)</td></tr>
               <tr><td>Processar compras, pagamentos, frete, entregas e repasses às lojas</td><td>Execução de contrato (V)</td></tr>
-              <tr><td>Analisar e aprovar lojas; prevenir fraude e uso indevido</td><td>Legítimo interesse (IX) e execução de contrato (V)</td></tr>
-              <tr><td>Mensagens entre compradores e lojas; moderação de termos ofensivos e denúncias</td><td>Execução de contrato (V) e legítimo interesse (IX)</td></tr>
-              <tr><td>Publicar avaliações e médias de peças e lojas</td><td>Legítimo interesse (IX)</td></tr>
-              <tr><td>Atendimento pela Central de Ajuda</td><td>Execução de contrato (V) e legítimo interesse (IX)</td></tr>
+              <tr><td>Analisar e aprovar lojas; prevenir fraude e uso indevido</td><td>Execução de contrato (V)</td></tr>
+              <tr><td>Mensagens entre compradores e lojas; moderação de termos ofensivos e denúncias</td><td>Execução de contrato (V)</td></tr>
+              <tr><td>Publicar avaliações e médias de peças e lojas</td><td>Execução de contrato (V)</td></tr>
+              <tr><td>Atendimento pela Central de Ajuda</td><td>Execução de contrato (V)</td></tr>
               <tr><td>Guardar registros de acesso (Marco Civil, art. 15) e dados fiscais e de pedidos</td><td>Cumprimento de obrigação legal (II)</td></tr>
               <tr><td>Defender direitos em processos judiciais ou administrativos</td><td>Exercício regular de direitos (VI)</td></tr>
-              <tr><td>Avisos de pedido, de avaliação e de peças salvas</td><td>Execução de contrato (V) e legítimo interesse (IX)</td></tr>
+              <tr><td>Avisos de pedido, de avaliação e de peças salvas</td><td>Execução de contrato (V)</td></tr>
               <tr><td>Cookies opcionais de análise, se um dia forem usados</td><td>Consentimento (I)</td></tr>
             </tbody>
           </table>
@@ -192,7 +218,8 @@ export default function PrivacyPage() {
             </tbody>
           </table>
         </div>
-        <p>O carrinho de visitante fica só na memória da aba e some ao fechá-la. Páginas do Mercado Pago e do Cloudflare (quando ativo) podem usar os próprios cookies para segurança do pagamento e anti-robô.</p>
+        <p>As intenções de compra do consumidor visitante não são armazenadas.</p>
+        <p>Páginas do Mercado Pago e do Cloudflare (quando ativo) podem usar os próprios cookies para segurança do pagamento e anti-robô.</p>
       </section>
 
       <section id="retencao">
@@ -202,7 +229,7 @@ export default function PrivacyPage() {
           <li><strong>Pedidos, pagamentos, repasses e dados fiscais:</strong> pelos prazos legais (em regra, 5 anos), mesmo após a exclusão da conta.</li>
           <li><strong>Tentativas bloqueadas pelo filtro de termos:</strong> 6 meses.</li>
           <li><strong>Denúncias e suspensões:</strong> enquanto forem necessárias para a segurança da plataforma e a defesa de direitos.</li>
-          <li><strong>Dados da conta:</strong> enquanto a conta estiver ativa. Ao pedir a exclusão, a conta é desativada na hora (o acesso é bloqueado, as sessões são encerradas e as peças de lojas saem da vitrine) e fica guardada por <strong>30 dias</strong>; nesse prazo, ela pode ser reativada a pedido, por e-mail{contactEmail ? <> para <a href={`mailto:${contactEmail}`}>{contactEmail}</a></> : null}. Depois dos 30 dias, a exclusão é definitiva: apagamos ou anonimizamos nome, documento, contatos, endereço, favoritos, carrinho, avisos e chave Pix; o que precisa ser mantido por lei fica sem identificação de contato.</li>
+          <li><strong>Dados da conta:</strong> enquanto a conta estiver ativa e nas situações em que obrigações legais e ou regulatórias ainda estão pendentes. Ao pedir a exclusão, o pedido é processado e cada caso é analisado. Esta análise pode ser realizada dentro do período de 30 dias. Após este prazo, a exclusão poderá ser processada, estando definitivamente excluídos os dados pessoais para cadastro e transações comerciais.</li>
         </ul>
       </section>
 
@@ -212,7 +239,7 @@ export default function PrivacyPage() {
         <ul>
           <li><strong>Baixar seus dados</strong> e <strong>excluir sua conta</strong>: em Meu perfil › Privacidade e dados;</li>
           <li><strong>Corrigir dados</strong>: em Meu perfil (alguns campos, como CPF/CNPJ, são corrigidos pelo atendimento);</li>
-          <li><strong>Outros pedidos</strong>: pela <Link href="/ajuda">Central de Ajuda</Link> (assunto “Privacidade e dados pessoais”){contactEmail ? <> ou pelo e-mail <a href={`mailto:${contactEmail}`}>{contactEmail}</a></> : null}.</li>
+          <li><strong>Outros pedidos</strong>: pela <Link href="/ajuda">Central de Ajuda</Link> (assunto “Privacidade e dados pessoais”).</li>
         </ul>
         <p>Respondemos em até 15 dias. Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD).</p>
       </section>
@@ -232,13 +259,20 @@ export default function PrivacyPage() {
 
       <section id="menores">
         <h2>12. Menores de 18 anos</h2>
-        <p>A Artenós é destinada a maiores de 18 anos. Menores só podem comprar com a participação de pai, mãe ou responsável legal, que responde pela conta. Se identificarmos uma conta de menor sem essa participação, ela poderá ser suspensa.</p>
-        <p>Para vender é obrigatório ter 18 anos ou mais: a data de nascimento é pedida no cadastro da loja e, se indicar menos de 18 anos, a loja não é aberta (ou, se já existia, fica bloqueada até a maioridade). A data é declarada pela pessoa e não é conferida em base oficial.</p>
+        <p>
+          A Artenós é destinada a maiores de 18 anos. Para a realização de atos do comércio (vender e comprar) é
+          obrigatório possuir a idade mínima de 18 anos ou mais: a data de nascimento é solicitada no momento do
+          cadastro da loja.
+        </p>
       </section>
 
       <section id="alteracoes">
         <h2>13. Alterações desta política</h2>
-        <p>Podemos atualizar esta política quando a plataforma mudar. A data de última atualização fica no topo da página e, em mudanças relevantes, avisaremos por e-mail ou na plataforma.</p>
+        <p>
+          Os Termos desta Política poderão ser atualizados para atender exigências legais e ou regulatórias, sem
+          necessidade de notificação prévia aos Usuários. Atualizados estes Termos, a data da última versão ficará
+          disponível no início (topo) desta página.
+        </p>
       </section>
 
       <section id="encarregado">
@@ -246,6 +280,12 @@ export default function PrivacyPage() {
         <p>
           Encarregado: {c.dpoName || PENDING}
           {c.dpoEmail ? <> — <a href={`mailto:${c.dpoEmail}`}>{c.dpoEmail}</a></> : <> — e-mail: {PENDING}</>}.
+        </p>
+        <p>Controlador em situações específicas pela Artenós: {legalName}, CNPJ {cnpj}.</p>
+        <p>
+          Contato:{" "}
+          {phone ? <>telefone <a href={phoneHref}>{phone}</a>{wa ? <> (também <a href={wa} target="_blank" rel="noopener noreferrer">WhatsApp</a>)</> : null} e </> : null}
+          <Link href="/ajuda">Central de Ajuda</Link> ({c.supportHours}).
         </p>
       </section>
     </main>
