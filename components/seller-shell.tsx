@@ -16,6 +16,7 @@ import {
   Star,
   Store,
   Tags,
+  Truck,
   UserRound,
 } from "@/components/icons";
 import Link from "next/link";
@@ -70,6 +71,7 @@ const managementLinks = [
   },
   { label: "Encomendas", href: "/vendedor/encomendas", icon: PackageCheck },
   { label: "Vendas", href: "/vendedor/vendas", icon: ShoppingBag },
+  { label: "Envios e etiquetas", href: "/vendedor/envios", icon: Truck },
   { label: "Avaliações", href: "/vendedor/avaliacoes", icon: Star },
   { label: "Repasses", href: "/vendedor/repasses", icon: HandCoins },
   { label: "Mensagens", href: "/vendedor/mensagens", icon: Mail },

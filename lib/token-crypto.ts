@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
-// Criptografia dos tokens do Mercado Pago das lojas e assinatura do "state" do OAuth.
+// Criptografia dos tokens das lojas (Mercado Pago e Melhor Envio) e assinatura do "state" do OAuth.
 // A chave vem de MP_TOKEN_ENCRYPTION_KEY (só do servidor). Sem dependências do Next,
 // para poder ser testado (tests/unit/token-crypto.test.ts).
 
@@ -41,18 +41,20 @@ export function newOAuthBinding() {
 // O "state" do OAuth leva a loja, a validade e o hash do cookie do navegador que pediu a conexão,
 // tudo assinado: o retorno do Mercado Pago chega por redirecionamento do navegador, sem o token de
 // login. Sem o cookie, um link de autorização repassado a outra pessoa não liga a conta dela à loja.
-export function signOAuthState(artisanId: string, binding: string, ttlMs = 15 * 60 * 1000) {
+// `purpose` separa os fluxos (Mercado Pago = 'oauth', Melhor Envio = 'melhorenvio'): o state de um
+// não serve no retorno do outro.
+export function signOAuthState(artisanId: string, binding: string, ttlMs = 15 * 60 * 1000, purpose = 'oauth') {
   const payload = `${artisanId}.${Date.now() + ttlMs}.${randomBytes(8).toString('hex')}.${bindingHash(binding)}`;
-  const mac = createHmac('sha256', stateKey()).update(`oauth:${payload}`).digest('base64url');
+  const mac = createHmac('sha256', stateKey()).update(`${purpose}:${payload}`).digest('base64url');
   return `${Buffer.from(payload).toString('base64url')}.${mac}`;
 }
 
-export function verifyOAuthState(state: string, binding: string | null | undefined): string | null {
+export function verifyOAuthState(state: string, binding: string | null | undefined, purpose = 'oauth'): string | null {
   if (!binding) return null;
   const [encoded, mac] = state.split('.');
   if (!encoded || !mac) return null;
   const payload = Buffer.from(encoded, 'base64url').toString('utf8');
-  const expected = createHmac('sha256', stateKey()).update(`oauth:${payload}`).digest('base64url');
+  const expected = createHmac('sha256', stateKey()).update(`${purpose}:${payload}`).digest('base64url');
   const a = Buffer.from(expected);
   const b = Buffer.from(mac);
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null;

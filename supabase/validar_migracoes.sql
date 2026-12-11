@@ -328,6 +328,11 @@ checagens as (
                             and t.tgfoid = 'public.product_variant_minimum_price_guard()'::regprocedure)
          then 'FALTA: rode migrations/20261205_corrige_preco_minimo_variacoes.sql' else 'OK' end
   union all
+  select '20261211 etiquetas_melhor_envio', 'tabela', 'contas Melhor Envio das lojas e etiquetas',
+    case when to_regclass('public.seller_shipping_accounts') is null or to_regclass('public.shipping_labels') is null
+           or to_regprocedure('public.get_content_declaration(uuid)') is null
+         then 'FALTA: rode migrations/20261211_etiquetas_melhor_envio.sql' else 'OK' end
+  union all
   -- Sobrecargas duplicadas deixam chamadas ambíguas (acontece ao rodar um script antigo depois de um novo).
   select 'ordem dos scripts', 'sobrecarga', p.proname,
     case when count(*) > 1 then 'ATENÇÃO: ' || count(*) || ' versões; rode de novo os scripts a partir do 06' else 'OK' end

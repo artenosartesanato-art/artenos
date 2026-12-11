@@ -10,6 +10,7 @@ import {
   Clock3,
   FileText,
   HandCoins,
+  Printer,
   MessageCircle,
   Search,
   Sparkles,
@@ -25,6 +26,7 @@ import { customOrderStage, nextProductionStep, STAGE_LABEL } from "@/lib/product
 import { ReturnCard, useReturnRequests } from "@/components/returns";
 import { isPickupOrder, pickupAwareLabel, trackingCodeError } from "@/lib/pickup";
 import { OPEN_RETURN_STATUSES } from "@/lib/returns";
+import { ShippingLabelDialog } from "@/components/shipping-label-dialog";
 import "./seller-sales.css";
 
 type OrderStatus =
@@ -119,6 +121,18 @@ const statusLabel: Record<OrderStatus, string> = {
   cancelled: "Cancelado",
   refunded: "Reembolsado",
 };
+// Resumo da etiqueta do Melhor Envio de cada venda (my_shipping_labels).
+type SaleLabel = {
+  order_id: string;
+  status: "draft" | "cart" | "paid" | "generated";
+  company_name: string | null;
+  service_name: string | null;
+  tracking_code: string | null;
+  last_error: string | null;
+};
+// Etiqueta nova só antes do envio (ou para reenviar depois de problema na entrega).
+const LABEL_STATUSES: OrderStatus[] = ["payment_confirmed", "preparing", "delivery_failed"];
+
 const nextStatus: Partial<Record<OrderStatus, OrderStatus[]>> = {
   payment_confirmed: ["preparing", "cancelled"],
   preparing: ["shipped", "cancelled"],
@@ -161,16 +175,21 @@ export default function SellerSalesPage() {
   const [invoiceNumber, setInvoiceNumber] = useState("");
   const [invoiceUrl, setInvoiceUrl] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [labels, setLabels] = useState<Map<string, SaleLabel>>(new Map());
+  const [labelOrder, setLabelOrder] = useState<Order | null>(null);
 
   const loadOrders = useCallback(async () => {
     if (!profile) return;
     setLoading(true);
     try {
       const supabase = getSupabase();
-      const [ordersResponse, financialResponse] = await Promise.all([
+      const [ordersResponse, financialResponse, labelsResponse] = await Promise.all([
         supabase.rpc("list_my_orders"),
         supabase.rpc("list_my_sales_financials"),
+        // Sem a migração 20261211 a função não existe: as vendas aparecem sem etiqueta.
+        supabase.rpc("my_shipping_labels"),
       ]);
+      setLabels(new Map(((labelsResponse.data ?? []) as SaleLabel[]).map((label) => [label.order_id, label])));
       const { data, error: ordersError } = ordersResponse;
       if (ordersError) throw ordersError;
       const financialByOrder = new Map(
@@ -446,6 +465,8 @@ export default function SellerSalesPage() {
                     setExpanded(expanded === order.id ? null : order.id)
                   }
                   onUpdate={() => openUpdate(order)}
+                  label={labels.get(order.id) ?? null}
+                  onLabel={() => setLabelOrder(order)}
                 />
               ))}
             </div>
@@ -462,6 +483,19 @@ export default function SellerSalesPage() {
           ))
         )}
       </section>
+
+      {labelOrder && (
+        <ShippingLabelDialog
+          orderId={labelOrder.id}
+          onClose={() => setLabelOrder(null)}
+          onChanged={() => void loadOrders()}
+          onShipOutside={() => {
+            const order = orders.find((item) => item.id === labelOrder.id) ?? labelOrder;
+            setLabelOrder(null);
+            if (nextStatus[order.status]?.length) openUpdate(order);
+          }}
+        />
+      )}
 
       {selected && (
         <div
@@ -603,16 +637,23 @@ function SaleCard({
   onToggle,
   onUpdate,
   onReload,
+  label,
+  onLabel,
 }: {
   order: Order;
   expanded: boolean;
   onToggle: () => void;
   onUpdate: () => void;
   onReload: () => void;
+  label: SaleLabel | null;
+  onLabel: () => void;
 }) {
   const firstItem = order.items[0];
   const itemCount = order.items.reduce((sum, item) => sum + item.quantity, 0);
   const canUpdate = Boolean(nextStatus[order.status]?.length);
+  const generated = label?.status === "generated";
+  const canLabel = !isPickupOrder(order) && order.payment_status === "paid" &&
+    (LABEL_STATUSES.includes(order.status) || generated);
   return (
     <article className="sale-card">
       <div className="sale-card-top">
@@ -647,8 +688,23 @@ function SaleCard({
               {formatDate(order.estimated_delivery_date)}
             </span>
           )}
+          {label && (
+            <span className={`sale-label-badge${generated ? "" : " is-pending"}`}>
+              <Printer size={12} />{" "}
+              {generated
+                ? `Etiqueta pronta${label.tracking_code ? ` · ${label.tracking_code}` : ""}`
+                : label.status === "paid"
+                  ? "Etiqueta paga, falta gerar"
+                  : "Etiqueta não terminada"}
+            </span>
+          )}
         </div>
         <div className="sale-actions">
+          {canLabel && (
+            <button type="button" onClick={onLabel}>
+              <Printer size={14} /> {generated ? "Etiqueta" : "Gerar etiqueta"}
+            </button>
+          )}
           {canUpdate && (
             <button type="button" className="sale-update" onClick={onUpdate}>
               Atualizar pedido

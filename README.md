@@ -46,3 +46,7 @@ supabase functions deploy calculate-shipping
 ```
 
 O token é segredo do servidor. Nunca use `NEXT_PUBLIC_` e nunca coloque esse token no navegador. Para produção, gere credenciais próprias no ambiente oficial do Melhor Envio e altere `MELHOR_ENVIO_API_URL` para `https://www.melhorenvio.com.br`.
+
+### Etiquetas de envio pelo site
+
+Cada loja pode conectar a própria conta do Melhor Envio e gerar a etiqueta direto em **Vendas**, com o rastreio preenchido no pedido e a declaração de conteúdo pronta para imprimir. Quem preferir continua enviando por fora. Configuração do aplicativo no Melhor Envio, variáveis (`MELHOR_ENVIO_CLIENT_ID`, `MELHOR_ENVIO_CLIENT_SECRET`, `MELHOR_ENVIO_API_URL`, `MELHOR_ENVIO_USER_AGENT`) e o fluxo completo: [`docs/ETIQUETAS-MELHOR-ENVIO.md`](docs/ETIQUETAS-MELHOR-ENVIO.md).
