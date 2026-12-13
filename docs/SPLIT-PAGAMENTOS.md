@@ -81,10 +81,19 @@ final do `MP_ACCESS_TOKEN`.
 
 ## Configuração (uma vez)
 
-1. **Mercado Pago → Suas integrações → sua aplicação** (a mesma das chaves atuais):
-   - em *URLs de redirecionamento*, adicione
-     `https://artenos.com.br/api/mercadopago/oauth/callback`;
-   - copie **Client ID** e **Client Secret**.
+1. **Mercado Pago → Suas integrações → Criar aplicação**, com o **modelo de integração
+   Marketplace** (Pagamentos online → Checkout API → Marketplace). O modelo é escolhido na
+   criação e não aparece na edição: uma aplicação comum conecta as lojas normalmente, mas o
+   Mercado Pago recusa toda comissão com o erro 2059 ("You cannot use application_fee with
+   this payment"). Na aplicação nova:
+   - *Tipo de API*: **Payments** (o site usa `/v1/payments`);
+   - em *URLs de redirecionamento*, adicione `https://SEU-DOMINIO/api/mercadopago/oauth/callback`;
+   - em *Webhooks*, a mesma URL da aplicação principal (`https://SEU-DOMINIO/api/webhooks/mercadopago`),
+     evento *Pagamentos*; copie a chave secreta para `MP_WEBHOOK_SECRET_MARKETPLACE`;
+   - copie **Client ID** e **Client Secret** das credenciais de produção.
+   `MP_ACCESS_TOKEN`, `NEXT_PUBLIC_MP_PUBLIC_KEY` e `MP_WEBHOOK_SECRET` continuam sendo da
+   aplicação principal (vendas na conta da Artenós). Ao trocar a aplicação, todas as lojas
+   precisam conectar de novo.
 2. **Vercel → Environment Variables** (Production):
 
    | Nome | Valor | Tipo |
@@ -93,6 +102,7 @@ final do `MP_ACCESS_TOKEN`.
    | `MP_CLIENT_SECRET` | Client Secret | 🔒 secreta |
    | `MP_TOKEN_ENCRYPTION_KEY` | 32+ caracteres aleatórios (ex.: `openssl rand -base64 48`) | 🔒 secreta |
    | `PAYMENTS_MODE` | `split` (ou `central` para desligar) | configuração |
+   | `MP_WEBHOOK_SECRET_MARKETPLACE` | chave do webhook da aplicação de marketplace | 🔒 secreta |
 
    **Não troque `MP_TOKEN_ENCRYPTION_KEY` depois que lojas conectarem**: os tokens
    salvos deixariam de abrir e todas precisariam conectar de novo.

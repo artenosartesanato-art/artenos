@@ -27,16 +27,19 @@ export async function POST(request: Request) {
   const dataId = queryId ?? (body?.data?.id !== undefined ? String(body.data.id) : null) ?? url.searchParams.get('id');
   const type = body?.type ?? url.searchParams.get('type') ?? url.searchParams.get('topic');
 
-  const secret = process.env.MP_WEBHOOK_SECRET;
-  if (!secret) {
+  // Duas aplicações no Mercado Pago, cada uma com a sua chave de webhook: a principal
+  // (MP_WEBHOOK_SECRET, vendas na conta da Artenós) e a de marketplace
+  // (MP_WEBHOOK_SECRET_MARKETPLACE, vendas das lojas conectadas). Vale o aviso assinado por qualquer uma.
+  const secrets = [process.env.MP_WEBHOOK_SECRET, process.env.MP_WEBHOOK_SECRET_MARKETPLACE]
+    .map((value) => value?.trim())
+    .filter((value): value is string => Boolean(value));
+  if (secrets.length === 0) {
     return NextResponse.json({ error: 'Webhook não configurado.' }, { status: 503 });
   }
-  const valid = verifyWebhookSignature({
-    signature: request.headers.get('x-signature'),
-    requestId: request.headers.get('x-request-id'),
-    dataId: queryId ?? dataId,
-    secret,
-  });
+  const signature = request.headers.get('x-signature');
+  const requestId = request.headers.get('x-request-id');
+  const valid = secrets.some((secret) =>
+    verifyWebhookSignature({ signature, requestId, dataId: queryId ?? dataId, secret }));
   if (!valid) {
     console.error('[webhook] assinatura inválida');
     return NextResponse.json({ error: 'Assinatura inválida.' }, { status: 401 });
