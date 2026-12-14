@@ -342,6 +342,11 @@ checagens as (
            or to_regprocedure('public.get_content_declaration(uuid)') is null
          then 'FALTA: rode migrations/20261211_etiquetas_melhor_envio.sql' else 'OK' end
   union all
+  select '20261214 cancelar_reembolsar', 'função', 'loja cancela venda paga só com reembolso',
+    case when to_regprocedure('public.seller_cancel_order(uuid,text)') is null
+           or not exists (select 1 from pg_trigger where tgname = 'orders_paid_cancel_guard' and not tgisinternal)
+         then 'FALTA: rode migrations/20261214_cancelar_reembolsar.sql' else 'OK' end
+  union all
   -- Sobrecargas duplicadas deixam chamadas ambíguas (acontece ao rodar um script antigo depois de um novo).
   select 'ordem dos scripts', 'sobrecarga', p.proname,
     case when count(*) > 1 then 'ATENÇÃO: ' || count(*) || ' versões; rode de novo os scripts a partir do 06' else 'OK' end

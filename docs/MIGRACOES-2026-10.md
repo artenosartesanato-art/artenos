@@ -185,3 +185,14 @@ order by menor_preco;
 - Rode **depois** de `20261205_corrige_preco_minimo_variacoes.sql`. Não depende de `20261211_recusas_mercado_pago.sql` (pode rodar antes ou depois). Pode ser repetida.
 - Depois de rodar, `supabase/validar_migracoes.sql` deve mostrar `OK` em `20261211 etiquetas_melhor_envio`.
 - Configuração do aplicativo no Melhor Envio e variáveis: [`docs/ETIQUETAS-MELHOR-ENVIO.md`](ETIQUETAS-MELHOR-ENVIO.md).
+
+## Dezembro/2026 — cancelar e reembolsar pela loja
+
+| Arquivo | O que faz |
+|---|---|
+| `supabase/migrations/20261214_cancelar_reembolsar.sql` | Cria `seller_cancel_order` (a loja cancela a venda paga e o pedido de cancelamento já nasce aceito; o site reembolsa pelo Mercado Pago, cancela o repasse e devolve o estoque) e a trava `orders_paid_cancel_guard`: pedido pago não vira "Cancelado" sem reembolso. Antes a loja podia marcar "Cancelado" e o dinheiro ficava com a Artenós, com o repasse "A pagar". |
+
+- Rode **depois** de `20261130_correcoes_auditoria.sql`. Pode ser repetida.
+- Depois de rodar, `supabase/validar_migracoes.sql` deve mostrar `OK` em `20261214`.
+- Pedidos já marcados "Cancelado" sem reembolso aparecem em *Vendas → Canceladas* com o botão **Reembolsar cliente**.
+

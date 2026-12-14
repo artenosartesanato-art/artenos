@@ -7,6 +7,7 @@ import {
   RETURN_REASON_LABEL,
   RETURN_STATUS_LABEL,
   returnEligibility,
+  SELLER_CANCEL_DETAILS,
   type ReturnReason,
   type ReturnRequest,
 } from "@/lib/returns";
@@ -45,7 +46,7 @@ export function useReturnRequests(scope: "mine" | "admin" = "mine", enabled = tr
   return { requests, available, loading, reload };
 }
 
-async function callRefund(returnId: string) {
+export async function callRefund(returnId: string) {
   const { data } = await getSupabase().auth.getSession();
   if (!data.session) throw new Error("Faça login novamente.");
   const response = await fetch("/api/returns/refund", {
@@ -249,7 +250,7 @@ export function ReturnCard({ request, onChanged, showOrder = false }: {
           <button type="submit" className="an-btn an-btn--sm" disabled={busy}>{s === "in_transit" ? "Atualizar rastreio" : "Informar envio"}</button>
         </form>
       )}
-      {role === "client" && ["requested", "approved"].includes(s) && (
+      {role === "client" && ["requested", "approved"].includes(s) && request.details !== SELLER_CANCEL_DETAILS && (
         <div className="return-actions">
           <button type="button" className="an-btn an-btn--ghost an-btn--sm" disabled={busy}
             onClick={() => window.confirm("Desistir deste pedido de devolução?") &&
