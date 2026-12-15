@@ -558,3 +558,25 @@
   line-height: 1.5;
 }
 .sales-required { color: var(--an-erro, #a23b2a); font-style: normal; font-size: 11px; font-weight: 700; }
+
+/* Cancelar e reembolsar (migração 20261214) */
+.sale-actions .sale-cancel {
+  border-color: #d9b3a8;
+  color: #a03f2d;
+}
+.sale-actions .sale-cancel:hover { background: #fbeee9; }
+.sales-cancel-info {
+  padding: 12px 14px;
+  border-left: 3px solid #a03f2d;
+  border-radius: 8px;
+  background: #fbeee9;
+  color: var(--artenos-marrom);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.sales-cancel-info p { margin: 0; }
+.sales-cancel-info p + p { margin-top: 6px; }
+.sales-submit.sales-submit--danger { background: #a03f2d; }
+@media (max-width: 700px) {
+  .sale-actions { flex-wrap: wrap; }
+}

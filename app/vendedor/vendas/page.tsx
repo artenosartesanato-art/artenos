@@ -23,7 +23,7 @@ import { useSellerProfile } from "@/components/seller-shell";
 import { getSupabase } from "@/lib/supabase";
 import { withOrderItemDetails, type OrderItemDetails } from "@/lib/order-items";
 import { customOrderStage, nextProductionStep, STAGE_LABEL } from "@/lib/production-status";
-import { ReturnCard, useReturnRequests } from "@/components/returns";
+import { callRefund, ReturnCard, useReturnRequests } from "@/components/returns";
 import { isPickupOrder, pickupAwareLabel, trackingCodeError } from "@/lib/pickup";
 import { OPEN_RETURN_STATUSES } from "@/lib/returns";
 import { ShippingLabelDialog } from "@/components/shipping-label-dialog";
@@ -133,13 +133,23 @@ type SaleLabel = {
 // Etiqueta nova só antes do envio (ou para reenviar depois de problema na entrega).
 const LABEL_STATUSES: OrderStatus[] = ["payment_confirmed", "preparing", "delivery_failed"];
 
+// "Cancelado" não é mais um status escolhido à mão: pedido pago só cancela com reembolso
+// (botão "Cancelar e reembolsar", migração 20261214_cancelar_reembolsar.sql).
 const nextStatus: Partial<Record<OrderStatus, OrderStatus[]>> = {
-  payment_confirmed: ["preparing", "cancelled"],
-  preparing: ["shipped", "cancelled"],
+  payment_confirmed: ["preparing"],
+  preparing: ["shipped"],
   shipped: ["out_for_delivery", "delivered", "delivery_failed"],
   out_for_delivery: ["delivered", "delivery_failed"],
-  delivery_failed: ["shipped", "out_for_delivery", "cancelled"],
+  delivery_failed: ["shipped", "out_for_delivery"],
 };
+
+// A loja pode cancelar e reembolsar antes do envio, quando a entrega deu problema, na retirada
+// ainda não feita e nos pedidos marcados "Cancelado" do jeito antigo (sem reembolso).
+const CANCELABLE: OrderStatus[] = ["payment_confirmed", "preparing", "delivery_failed", "cancelled"];
+function canCancelAndRefund(order: Order) {
+  return order.payment_status === "paid" &&
+    (CANCELABLE.includes(order.status) || (order.status === "shipped" && isPickupOrder(order)));
+}
 
 function formatDate(value: string | null, withTime = false) {
   if (!value) return "Não informada";
@@ -177,6 +187,9 @@ export default function SellerSalesPage() {
   const [submitting, setSubmitting] = useState(false);
   const [labels, setLabels] = useState<Map<string, SaleLabel>>(new Map());
   const [labelOrder, setLabelOrder] = useState<Order | null>(null);
+  const [cancelOrder, setCancelOrder] = useState<Order | null>(null);
+  const [cancelNote, setCancelNote] = useState("");
+  const [cancelling, setCancelling] = useState(false);
 
   const loadOrders = useCallback(async () => {
     if (!profile) return;
@@ -335,6 +348,34 @@ export default function SellerSalesPage() {
     }
   }
 
+  async function cancelAndRefund(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!cancelOrder || cancelling) return;
+    setCancelling(true);
+    try {
+      const { data: returnId, error: cancelError } = await getSupabase().rpc("seller_cancel_order", {
+        p_order_id: cancelOrder.id,
+        p_note: cancelNote.trim(),
+      });
+      if (cancelError) {
+        throw new Error(/PGRST202|Could not find the function/i.test(cancelError.message)
+          ? "O banco ainda não tem o cancelamento com reembolso. Avise a Artenós (migração 20261214_cancelar_reembolsar.sql)."
+          : cancelError.message);
+      }
+      const amount = await callRefund(String(returnId));
+      toast.success(`Pedido cancelado. ${money.format(amount)} voltam para a cliente pelo mesmo meio de pagamento.`);
+      setCancelOrder(null);
+    } catch (caught) {
+      // O cancelamento fica registrado; se o reembolso falhou, aparece em "Devoluções e cancelamentos"
+      // com o botão "Tentar o reembolso de novo".
+      toast.error(caught instanceof Error ? caught.message : "Não foi possível cancelar agora.");
+    } finally {
+      setCancelling(false);
+      returns.reload();
+      void loadOrders();
+    }
+  }
+
   const sellerReturns = returns.requests.filter((request) => request.my_role === "artisan");
   const openReturns = sellerReturns.filter((request) => OPEN_RETURN_STATUSES.includes(request.status));
 
@@ -465,6 +506,10 @@ export default function SellerSalesPage() {
                     setExpanded(expanded === order.id ? null : order.id)
                   }
                   onUpdate={() => openUpdate(order)}
+                  onCancel={() => {
+                    setCancelOrder(order);
+                    setCancelNote("");
+                  }}
                   label={labels.get(order.id) ?? null}
                   onLabel={() => setLabelOrder(order)}
                 />
@@ -495,6 +540,45 @@ export default function SellerSalesPage() {
             if (nextStatus[order.status]?.length) openUpdate(order);
           }}
         />
+      )}
+
+      {cancelOrder && (
+        <div className="sales-modal-backdrop" onMouseDown={() => !cancelling && setCancelOrder(null)}>
+          <form className="sales-modal" onSubmit={cancelAndRefund} onMouseDown={(event) => event.stopPropagation()}>
+            <button type="button" className="sales-modal-close" onClick={() => setCancelOrder(null)}
+              aria-label="Fechar" disabled={cancelling}>
+              <X size={19} />
+            </button>
+            <p className="seller-eyebrow">
+              {cancelOrder.status === "cancelled" ? "Reembolsar pedido" : "Cancelar pedido"} {cancelOrder.order_code}
+            </p>
+            <h2>{cancelOrder.product_name}</h2>
+            <div className="sales-cancel-info">
+              <p>
+                <b>{money.format(Number(cancelOrder.total_amount || 0))}</b> (peças + frete) voltam para{" "}
+                {cancelOrder.client_name} pelo Mercado Pago, pelo mesmo meio que ela pagou: no <b>Pix</b>, na hora; no{" "}
+                <b>cartão</b>, como estorno na fatura (o prazo depende do banco).
+              </p>
+              <p>
+                A venda sai do seu repasse e as peças de pronta entrega voltam ao estoque. Não dá para desfazer.
+              </p>
+            </div>
+            <label>
+              Mensagem para a cliente
+              <textarea
+                value={cancelNote}
+                onChange={(event) => setCancelNote(event.target.value)}
+                maxLength={1000}
+                minLength={cancelOrder.status === "cancelled" ? undefined : 10}
+                required={cancelOrder.status !== "cancelled"}
+                placeholder="Ex.: Não vou conseguir produzir a peça no prazo. Desculpe o transtorno."
+              />
+            </label>
+            <button className="sales-submit sales-submit--danger" type="submit" disabled={cancelling} aria-busy={cancelling}>
+              {cancelling ? "Cancelando e reembolsando…" : `Cancelar e reembolsar ${money.format(Number(cancelOrder.total_amount || 0))}`}
+            </button>
+          </form>
+        </div>
       )}
 
       {selected && (
@@ -543,9 +627,7 @@ export default function SellerSalesPage() {
                 value={note}
                 onChange={(event) => setNote(event.target.value)}
                 maxLength={1000}
-                required={
-                  newStatus === "cancelled" || newStatus === "delivery_failed"
-                }
+                required={newStatus === "delivery_failed"}
                 placeholder="Explique o andamento do pedido."
               />
             </label>
@@ -636,6 +718,7 @@ function SaleCard({
   expanded,
   onToggle,
   onUpdate,
+  onCancel,
   onReload,
   label,
   onLabel,
@@ -644,6 +727,7 @@ function SaleCard({
   expanded: boolean;
   onToggle: () => void;
   onUpdate: () => void;
+  onCancel: () => void;
   onReload: () => void;
   label: SaleLabel | null;
   onLabel: () => void;
@@ -708,6 +792,11 @@ function SaleCard({
           {canUpdate && (
             <button type="button" className="sale-update" onClick={onUpdate}>
               Atualizar pedido
+            </button>
+          )}
+          {canCancelAndRefund(order) && (
+            <button type="button" className="sale-cancel" onClick={onCancel}>
+              {order.status === "cancelled" ? "Reembolsar cliente" : "Cancelar e reembolsar"}
             </button>
           )}
           <button type="button" onClick={onToggle} aria-expanded={expanded}>

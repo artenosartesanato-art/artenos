@@ -70,3 +70,7 @@ export function returnEligibility(
   if (age > 90 * DAY) return { allowed: false };
   return { allowed: true, kind: "return", withinRegret: age <= 7 * DAY };
 }
+
+// Texto gravado em "details" quando a própria loja cancela a venda (seller_cancel_order,
+// migração 20261214). A cliente não tem o que "desistir" nesse caso.
+export const SELLER_CANCEL_DETAILS = "Pedido cancelado pela loja.";

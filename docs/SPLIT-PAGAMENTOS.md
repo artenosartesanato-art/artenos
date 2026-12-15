@@ -133,6 +133,7 @@ Edge Functions → Secrets, crie `SHIPPING_TEST_EMAILS` com o seu e-mail de clie
 | Pago / em preparação | **Cancelar pedido** | Loja aceita → reembolso imediato (peças + frete) e estoque volta. Se já postou, a loja recusa informando o rastreio. |
 | Entregue há até 7 dias | **Solicitar devolução** (qualquer motivo) | Loja aceita → cliente envia de volta e informa o rastreio → loja clica *Recebi a peça · reembolsar*. |
 | Entregue há 8 a 90 dias | Devolução por defeito, avaria ou peça diferente do anúncio | Igual ao anterior. |
+| Loja não consegue atender (antes do envio, problema na entrega ou retirada não feita) | — | Loja usa **Cancelar e reembolsar** em *Vendas*: reembolso imediato pelo Mercado Pago (peças + frete), repasse cancelado e estoque de volta. Pedido pago não pode mais ser só marcado "Cancelado" (migração `20261214_cancelar_reembolsar.sql`). Pedido cancelado do jeito antigo mostra **Reembolsar cliente**. |
 | Loja recusou | **Pedir ajuda à Artenós** | Caso aparece em *Administração → Devoluções*; você reembolsa ou encerra com explicação. |
 
 - O reembolso é sempre do total do pedido daquela loja (peças + frete), feito pelo
