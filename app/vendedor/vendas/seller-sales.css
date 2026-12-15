@@ -577,6 +577,17 @@
 .sales-cancel-info p { margin: 0; }
 .sales-cancel-info p + p { margin-top: 6px; }
 .sales-submit.sales-submit--danger { background: #a03f2d; }
-@media (max-width: 700px) {
-  .sale-actions { flex-wrap: wrap; }
+/* Até 4 botões (etiqueta, atualizar, cancelar e reembolsar, detalhes): quando o cartão é estreito,
+   os botões descem para uma linha própria, em vez de espremer o nome da peça. */
+.sale-card { container: sale-card / inline-size; }
+.sale-actions { flex-wrap: wrap; justify-content: flex-end; }
+@container sale-card (max-width: 860px) {
+  .sale-card-main { grid-template-columns: 70px minmax(0, 1fr); }
+  .sale-actions { grid-column: 1 / -1; }
+}
+@container sale-card (max-width: 520px) {
+  .sale-card-main { grid-template-columns: 58px minmax(0, 1fr); }
+  .sale-image { width: 58px; height: 58px; }
+  .sale-actions { justify-content: stretch; }
+  .sale-actions button { flex: 1 1 auto; justify-content: center; }
 }
