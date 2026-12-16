@@ -17,6 +17,8 @@ export type MpPayment = {
   payment_method_id?: string; // ex.: pix, visa, master
   payment_type_id?: string; // ex.: bank_transfer (Pix), credit_card
   fee_details?: MpFeeDetail[];
+  transaction_amount_refunded?: number; // quanto já foi devolvido (reembolsos totais ou parciais)
+  refunds?: { id: number | string; amount?: number }[];
   date_approved?: string | null;
   date_of_expiration?: string | null;
   point_of_interaction?: {

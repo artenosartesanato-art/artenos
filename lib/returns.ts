@@ -74,3 +74,19 @@ export function returnEligibility(
 // Texto gravado em "details" quando a própria loja cancela a venda (seller_cancel_order,
 // migração 20261214). A cliente não tem o que "desistir" nesse caso.
 export const SELLER_CANCEL_DETAILS = "Pedido cancelado pela loja.";
+
+// O reembolso deste pedido já foi feito direto no painel do Mercado Pago?
+// - pagamento "refunded" (ou estorno "charged_back"): todo o dinheiro já voltou;
+// - reembolso parcial: o que o Mercado Pago devolveu e o Artenós ainda não registrou cobre este pedido.
+// Sem isso, o botão pediria um segundo reembolso, o Mercado Pago recusaria e o pedido ficaria parado.
+export function refundAlreadyInMp(input: {
+  paymentStatus: string;
+  refundedInMp: number | null | undefined; // transaction_amount_refunded do pagamento
+  recordedRefunds: number; // reembolsos desta compra já registrados no Artenós
+  amount: number; // valor deste pedido
+}): boolean {
+  if (input.paymentStatus === "refunded" || input.paymentStatus === "charged_back") return true;
+  const cents = (value: number) => Math.round(value * 100);
+  const unrecorded = cents(Number(input.refundedInMp ?? 0)) - cents(input.recordedRefunds);
+  return cents(input.amount) > 0 && unrecorded >= cents(input.amount);
+}
