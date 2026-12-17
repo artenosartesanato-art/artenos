@@ -35,3 +35,21 @@ export function estimatePackage({ weightGrams, lengthCm, widthCm, heightCm, boxe
     multipleBoxes: count > 1,
   };
 }
+
+// O peso é digitado em quilos (como pedem Correios e Melhor Envio) e guardado em gramas.
+// Aceita vírgula ou ponto: "0,35", "0.35", "1,2 kg" e "1" (= 1 kg).
+export const MAX_WEIGHT_KG = 30;
+
+/** Quilos digitados → gramas inteiras; NaN quando não é um número. */
+export function kgTextToGrams(text: string): number {
+  const clean = text.trim().toLowerCase().replace(/\s*kg$/, '').replace(/\s/g, '');
+  if (!/^\d*[.,]?\d+$|^\d+[.,]$/.test(clean)) return NaN;
+  return Math.round(Number(clean.replace(',', '.')) * 1000);
+}
+
+/** Gramas guardadas → texto em quilos para o campo ("350" → "0,35"). */
+export function gramsToKgText(grams: number | null | undefined): string {
+  const value = Number(grams);
+  if (grams === null || grams === undefined || !Number.isFinite(value) || value <= 0) return '';
+  return String(value / 1000).replace('.', ',');
+}

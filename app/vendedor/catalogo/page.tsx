@@ -30,7 +30,7 @@ import { DescriptionEditor } from "@/components/description-editor";
 import { plainSummary } from "@/lib/rich-text";
 import { useSellerProfile } from "@/components/seller-shell";
 import "./product-catalog.css";
-import { estimatePackage } from "@/lib/shipping-estimate";
+import { estimatePackage, gramsToKgText, kgTextToGrams, MAX_WEIGHT_KG } from "@/lib/shipping-estimate";
 import { extensionFor, imageUploadOptions } from "@/lib/image-optimizer";
 import { ProductPhotosField, photosFromUrls, releasePhotos, type PhotoSlot } from "@/components/product-photos-field";
 import { EMPTY_VARIATIONS, ProductVariationsField, type VariationsState } from "@/components/product-variations-field";
@@ -119,7 +119,7 @@ type ProductForm = {
   price: string;
   categoryId: string;
   stock: string;
-  weightGrams: string;
+  weightKg: string;
   heightCm: string;
   widthCm: string;
   lengthCm: string;
@@ -135,7 +135,7 @@ const EMPTY_FORM: ProductForm = {
   price: "",
   categoryId: "",
   stock: "0",
-  weightGrams: "",
+  weightKg: "",
   heightCm: "",
   widthCm: "",
   lengthCm: "",
@@ -375,7 +375,7 @@ export default function ProductCatalogPage() {
       price: String(product.price),
       categoryId: product.category_id || "",
       stock: String(product.stock ?? 0),
-      weightGrams: String(product.shipping_weight_grams ?? ""),
+      weightKg: gramsToKgText(product.shipping_weight_grams),
       heightCm: String(product.shipping_height_cm ?? ""),
       widthCm: String(product.shipping_width_cm ?? ""),
       lengthCm: String(product.shipping_length_cm ?? ""),
@@ -418,7 +418,7 @@ export default function ProductCatalogPage() {
   }
 
   const packageEstimate = estimatePackage({
-    weightGrams: Number(form.weightGrams),
+    weightGrams: kgTextToGrams(form.weightKg),
     lengthCm: Number(form.lengthCm),
     widthCm: Number(form.widthCm),
     heightCm: Number(form.heightCm),
@@ -448,7 +448,7 @@ export default function ProductCatalogPage() {
     // Com variações, a peça guarda o menor preço e o estoque total das opções.
     const price = hasVariations ? variantTotals.minPrice : Number(form.price);
     const stock = hasVariations ? variantTotals.totalStock : Number(form.stock);
-    const weightGrams = Number(form.weightGrams);
+    const weightGrams = kgTextToGrams(form.weightKg);
     const heightCm = Number(form.heightCm);
     const widthCm = Number(form.widthCm);
     const lengthCm = Number(form.lengthCm);
@@ -473,9 +473,11 @@ export default function ProductCatalogPage() {
     if (
       !Number.isInteger(weightGrams) ||
       weightGrams < 1 ||
-      weightGrams > 30000
+      weightGrams > MAX_WEIGHT_KG * 1000
     )
-      return toast.error("Informe um peso entre 1 e 30000 gramas.");
+      return toast.error(`Informe o peso em quilos, até ${MAX_WEIGHT_KG} kg.`, {
+        description: "Ex.: 0,3 para 300 gramas; 1 para 1 kg; 1,5 para 1 kg e meio.",
+      });
     if (
       [heightCm, widthCm, lengthCm].some(
         (dimension) =>
@@ -490,7 +492,7 @@ export default function ProductCatalogPage() {
     if (estimate && (estimate.multipleBoxes || estimate.oversized)) {
       const reasons = [
         estimate.multipleBoxes ? `• A peça será enviada em ${packageCount} caixas separadas (o normal é 1).` : "",
-        estimate.oversized ? `• A caixa de ${lengthCm} × ${widthCm} × ${heightCm} cm é grande para ${weightGrams} g.` : "",
+        estimate.oversized ? `• A caixa de ${lengthCm} × ${widthCm} × ${heightCm} cm é grande para ${gramsToKgText(weightGrams)} kg.` : "",
       ].filter(Boolean).join("\n");
       if (!window.confirm(`Confira os dados de envio:\n\n${reasons}\n\nO frete será calculado como ${estimate.billedKg.toLocaleString("pt-BR")} kg, o que deixa a entrega cara para o cliente. Salvar mesmo assim?`))
         return;
@@ -1125,18 +1127,17 @@ export default function ProductCatalogPage() {
                         <span>Peso total</span>
                         <span className="catalog-unit-field">
                           <input
-                            type="number"
-                            min="1"
-                            max="30000"
-                            step="1"
-                            inputMode="numeric"
-                            value={form.weightGrams}
+                            type="text"
+                            inputMode="decimal"
+                            placeholder="Ex.: 0,3"
+                            title="Peso em quilos. Ex.: 0,3 para 300 gramas."
+                            value={form.weightKg}
                             onChange={(event) =>
-                              setField("weightGrams", event.target.value)
+                              setField("weightKg", event.target.value)
                             }
                             required
                           />
-                          <b>g</b>
+                          <b>kg</b>
                         </span>
                       </label>
                       <label>
