@@ -71,6 +71,26 @@ descartada sem custo.
    variáveis (`CLIENT_ID`, `CLIENT_SECRET`, `API_URL`) e peça às lojas que conectem de novo (contas do
    sandbox não valem em produção).
 
+## Erro `invalid_client` ("Falha na autenticação do cliente")
+
+Se a loja toca em **Conectar meu Melhor Envio** e cai numa página do Melhor Envio só com
+`{"error":"invalid_client", ...}`, o Melhor Envio não reconheceu o aplicativo da Artenós. Não é
+problema da loja nem da conta dela; é configuração. Desde esta versão o botão confere isso antes e
+mostra uma mensagem amigável, e o log da Vercel (`[melhorenvio-oauth] configuração recusada`) diz o
+ambiente, o final do Client ID e a URL de retorno usados. Confira, nesta ordem:
+
+1. **Ambiente trocado.** A página de erro diz em qual ambiente a loja estava: `melhorenvio.com.br`
+   (produção) ou `sandbox.melhorenvio.com.br`. O `MELHOR_ENVIO_CLIENT_ID` tem de ser de um aplicativo
+   cadastrado **nesse mesmo** ambiente. Aplicativo criado no sandbox não existe em produção (e
+   vice-versa). Sem `MELHOR_ENVIO_API_URL`, o site usa o sandbox.
+2. **URL de redirecionamento diferente.** No aplicativo do Melhor Envio ela tem de ser idêntica a
+   `NEXT_PUBLIC_SITE_URL` + `/api/melhorenvio/oauth/callback`: mesmo `https`, mesmo `www` (ou sem),
+   sem barra no fim. Domínio `*.vercel.app` e domínio próprio contam como diferentes.
+3. **Client ID errado**: copiado com espaço, de outro aplicativo, ou trocado com o Client Secret.
+   (Espaços e quebras de linha nas pontas agora são ignorados.)
+4. Depois de corrigir as variáveis na Vercel, **publique de novo** (Redeploy): variável nova só vale
+   numa publicação nova.
+
 ## Onde está no código
 
 | Arquivo | O que faz |

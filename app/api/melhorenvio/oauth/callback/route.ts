@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 // https://SEU-DOMINIO/api/melhorenvio/oauth/callback
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const site = (process.env.NEXT_PUBLIC_SITE_URL ?? url.origin).replace(/\/$/, '');
+  const site = ((process.env.NEXT_PUBLIC_SITE_URL ?? '').trim() || url.origin).replace(/\/+$/, '');
   const back = (result: string) => {
     const response = NextResponse.redirect(`${site}/vendedor/envios?me=${result}`);
     // Uso único: o cookie que prende o fluxo a este navegador é apagado em qualquer resultado.
