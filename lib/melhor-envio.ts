@@ -26,8 +26,22 @@ const SCOPES = [
   'transactions-read', 'users-read',
 ];
 
+// Lido sem espaços nem quebra de linha nas pontas: colar o valor no painel da Vercel com um "\n" no fim
+// basta para o Melhor Envio não reconhecer o aplicativo ("invalid_client").
+function env(name: string) {
+  return (process.env[name] ?? '').trim();
+}
+
+function clientId() {
+  return env('MELHOR_ENVIO_CLIENT_ID');
+}
+
+function clientSecret() {
+  return env('MELHOR_ENVIO_CLIENT_SECRET');
+}
+
 export function meApiBase() {
-  return (process.env.MELHOR_ENVIO_API_URL ?? 'https://sandbox.melhorenvio.com.br').replace(/\/$/, '');
+  return (env('MELHOR_ENVIO_API_URL') || 'https://sandbox.melhorenvio.com.br').replace(/\/+$/, '');
 }
 
 export function meSandbox() {
@@ -35,16 +49,16 @@ export function meSandbox() {
 }
 
 function userAgent() {
-  return process.env.MELHOR_ENVIO_USER_AGENT || 'Artenos (artenos.artesanato@gmail.com)';
+  return env('MELHOR_ENVIO_USER_AGENT') || 'Artenos (artenos.artesanato@gmail.com)';
 }
 
 function siteUrl() {
-  const url = (process.env.NEXT_PUBLIC_SITE_URL ?? '').replace(/\/$/, '');
+  const url = env('NEXT_PUBLIC_SITE_URL').replace(/\/+$/, '');
   return url.startsWith('https://') || url.startsWith('http://localhost') ? url : '';
 }
 
 export function meOAuthConfigured() {
-  return Boolean(process.env.MELHOR_ENVIO_CLIENT_ID && process.env.MELHOR_ENVIO_CLIENT_SECRET &&
+  return Boolean(clientId() && clientSecret() &&
     (process.env.MP_TOKEN_ENCRYPTION_KEY ?? '').length >= 32 && siteUrl());
 }
 
@@ -54,13 +68,41 @@ export function meRedirectUri() {
 
 export function meAuthorizationUrl(state: string) {
   const params = new URLSearchParams({
-    client_id: process.env.MELHOR_ENVIO_CLIENT_ID ?? '',
+    client_id: clientId(),
     redirect_uri: meRedirectUri(),
     response_type: 'code',
     state,
     scope: SCOPES.join(' '),
   });
   return `${meApiBase()}/oauth/authorize?${params}`;
+}
+
+/**
+ * Confere, antes de mandar a loja para o Melhor Envio, se ele reconhece o aplicativo.
+ * Com Client ID de outro ambiente (sandbox × produção) ou URL de retorno diferente da cadastrada,
+ * o /oauth/authorize responde 401 "invalid_client" em JSON cru, e a loja ficaria presa nessa tela.
+ * Devolve a explicação para o log quando o aplicativo é recusado; null quando está tudo certo ou
+ * quando não deu para conferir (aí seguimos normalmente).
+ */
+export async function meClientProblem(): Promise<string | null> {
+  try {
+    const response = await fetch(meAuthorizationUrl('preflight'), {
+      method: 'GET',
+      headers: { Accept: 'application/json', 'User-Agent': userAgent() },
+      redirect: 'manual',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
+    });
+    if (response.status !== 401 && response.status !== 400) return null;
+    const body = (await response.json().catch(() => ({}))) as { error?: string };
+    if (body.error !== 'invalid_client') return null;
+    const id = clientId();
+    return `O Melhor Envio (${meApiBase()}) recusou o aplicativo: invalid_client. ` +
+      `Confira se o Client ID (${id.length} caracteres, termina em "${id.slice(-4)}") é de um aplicativo ` +
+      `cadastrado NESTE ambiente e se a URL de redirecionamento cadastrada é exatamente ${meRedirectUri()}`;
+  } catch {
+    return null;
+  }
 }
 
 type TokenResponse = { access_token: string; refresh_token?: string; expires_in?: number };
@@ -70,8 +112,8 @@ async function oauthToken(body: Record<string, string>) {
     method: 'POST',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'User-Agent': userAgent() },
     body: JSON.stringify({
-      client_id: process.env.MELHOR_ENVIO_CLIENT_ID,
-      client_secret: process.env.MELHOR_ENVIO_CLIENT_SECRET,
+      client_id: clientId(),
+      client_secret: clientSecret(),
       ...body,
     }),
     cache: 'no-store',
